@@ -1,30 +1,271 @@
 package io.github.hterreb.penloader
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
+import android.provider.DocumentsContract
+import android.provider.DocumentsContract.Document
+import android.system.Os
 import java.io.File
+import java.io.FileInputStream
+import java.io.FileNotFoundException
+import java.io.FileOutputStream
+import java.io.IOException
+import java.text.Normalizer
+import java.util.Locale
+import java.util.concurrent.CancellationException
 
 /** A `*.gme` file in the pen root. [header] is null when the first 128 bytes are not a GME header. */
 data class PenFile(val name: String, val size: Long, val header: GmeHeader?)
 
 /** All pen access goes through the Storage Access Framework. All functions block; failures throw IOException. */
 class Pen(private val context: Context) {
+    private val resolver get() = context.contentResolver
+    private val prefs get() = context.getSharedPreferences("pen", Context.MODE_PRIVATE)
+
+    /** A child of the root: document id, real name on the pen, size, directory flag. */
+    private class Child(val docId: String, val name: String, val size: Long, val isDir: Boolean)
+
+    private fun treeUri(): Uri =
+        prefs.getString(KEY_TREE, null)?.let(Uri::parse) ?: throw IOException("No pen selected.")
+
+    private fun rootUri(tree: Uri): Uri =
+        DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+
+    private fun docUri(tree: Uri, docId: String): Uri = DocumentsContract.buildDocumentUriUsingTree(tree, docId)
+
+    /**
+     * Runs [block] and turns every runtime failure of a provider call into an IOException.
+     * CancellationException is an IllegalStateException, so it must be passed on first.
+     */
+    private inline fun <T> io(what: String, block: () -> T): T = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: FileNotFoundException) {
+        throw IOException("$what: file or pen not found (${e.message}). Is the pen still connected?", e)
+    } catch (e: IOException) {
+        throw e
+    } catch (e: SecurityException) {
+        throw IOException("$what: permission to the pen was lost. Select the pen again.", e)
+    } catch (e: RuntimeException) {
+        throw IOException("$what: ${e.javaClass.simpleName}: ${e.message}", e)
+    }
+
+    private fun norm(s: String) = Normalizer.normalize(s, Normalizer.Form.NFC).lowercase(Locale.ROOT)
+
+    /** One query for all children of the root. */
+    private fun children(tree: Uri): List<Child> = io("Reading the pen") {
+        val uri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+        val cols = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_SIZE, Document.COLUMN_MIME_TYPE)
+        val out = ArrayList<Child>()
+        (resolver.query(uri, cols, null, null, null) ?: throw IOException("Reading the pen: the provider returned no data."))
+            .use { c ->
+                while (c.moveToNext()) {
+                    val name = c.getString(1) ?: continue
+                    out += Child(c.getString(0), name, if (c.isNull(2)) -1L else c.getLong(2), c.getString(3) == Document.MIME_TYPE_DIR)
+                }
+            }
+        out
+    }
+
+    /** Case-insensitive, NFC/NFD tolerant match (FAT is case-insensitive). Files only. */
+    private fun find(list: List<Child>, name: String): Child? = list.firstOrNull { !it.isDir && norm(it.name) == norm(name) }
+
     /** Keeps the permission and the tree URI for the next start. */
-    fun select(treeUri: Uri): Unit = TODO("T4")
+    fun select(treeUri: Uri) {
+        io("Selecting the pen") {
+            val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            resolver.takePersistableUriPermission(treeUri, flags)
+            val old = prefs.getString(KEY_TREE, null)?.let(Uri::parse)
+            prefs.edit().putString(KEY_TREE, treeUri.toString()).commit()
+            if (old != null && old != treeUri) {
+                try { resolver.releasePersistableUriPermission(old, flags) } catch (_: RuntimeException) { /* already gone */ }
+            }
+        }
+    }
 
     /** True when the stored tree URI exists and is writable. Never throws. */
-    fun isConnected(): Boolean = TODO("T4")
+    fun isConnected(): Boolean = try {
+        val tree = prefs.getString(KEY_TREE, null)?.let(Uri::parse)
+        if (tree == null) false
+        else if (resolver.persistedUriPermissions.none { it.uri == tree && it.isReadPermission && it.isWritePermission }) false
+        else resolver.query(rootUri(tree), arrayOf(Document.COLUMN_FLAGS, Document.COLUMN_MIME_TYPE), null, null, null)?.use { c ->
+            c.moveToFirst() && c.getString(1) == Document.MIME_TYPE_DIR &&
+                (c.getInt(0) and Document.FLAG_DIR_SUPPORTS_CREATE) != 0
+        } ?: false
+    } catch (e: Exception) {
+        false
+    }
 
-    /** Deletes `*.gme.tmp` files that an interrupted copy left in the root. Call it on each connect. */
-    fun deleteLeftovers(): Unit = TODO("T4")
+    /**
+     * Deletes `*.gme.tmp` files that an interrupted copy left in the root. Call it on each connect.
+     * One exception: a verified copy whose rename is pending (the old file is already deleted) is renamed, not deleted.
+     */
+    fun deleteLeftovers() {
+        val tree = treeUri()
+        val pending = prefs.getString(KEY_PENDING, null)?.split("|", limit = 3)?.takeIf { it.size == 3 }
+        val list = children(tree)
+        val failed = ArrayList<String>()
+        for (c in list) {
+            if (c.isDir || !c.name.lowercase(Locale.ROOT).endsWith(".gme.tmp")) continue
+            try {
+                val target = c.name.dropLast(4)
+                if (pending != null && norm(pending[0]) == norm(c.name) && pending[1].toLongOrNull() == c.size &&
+                    find(list, target) == null
+                ) {
+                    val renamed = io("Finishing the rename of ${c.name}") {
+                        DocumentsContract.renameDocument(resolver, docUri(tree, c.docId), pending[2])
+                    }
+                    if (renamed == null || displayName(renamed) != pending[2]) {
+                        throw IOException("Finishing the rename of ${c.name} failed. The complete file stays on the pen as \"${c.name}\".")
+                    }
+                } else {
+                    deleteChild(tree, c)
+                }
+            } catch (e: IOException) {
+                failed += c.name
+            }
+        }
+        if (failed.isEmpty()) prefs.edit().remove(KEY_PENDING).commit()
+        else throw IOException("Could not delete or finish leftover files on the pen: ${failed.joinToString()}.")
+    }
 
-    /** Null when the free space cannot be read. */
-    fun freeBytes(): Long? = TODO("T4")
+    private fun deleteChild(tree: Uri, c: Child) {
+        val ok = io("Deleting ${c.name}") { DocumentsContract.deleteDocument(resolver, docUri(tree, c.docId)) }
+        if (!ok) throw IOException("Deleting ${c.name}: the pen refused to delete the file.")
+    }
 
-    fun list(): List<PenFile> = TODO("T4")
+    /**
+     * Null when the free space cannot be read. The roots URI (COLUMN_AVAILABLE_BYTES) needs MANAGE_DOCUMENTS,
+     * which an app cannot get, so this opens the root directory and calls fstatvfs on the descriptor.
+     */
+    fun freeBytes(): Long? = try {
+        val tree = treeUri()
+        resolver.openFileDescriptor(rootUri(tree), "r")?.use { pfd ->
+            val st = Os.fstatvfs(pfd.fileDescriptor)
+            (st.f_bavail * st.f_frsize).takeIf { it >= 0 }
+        }
+    } catch (e: Exception) {
+        null
+    }
+
+    fun list(): List<PenFile> {
+        val tree = treeUri()
+        return children(tree)
+            .filter { !it.isDir && it.name.lowercase(Locale.ROOT).endsWith(".gme") }
+            .map { PenFile(it.name, it.size, readHeader(tree, it)) }
+    }
+
+    /** Reads exactly the first 128 bytes. Any failure gives null, the file stays in the list. */
+    private fun readHeader(tree: Uri, c: Child): GmeHeader? = try {
+        resolver.openInputStream(docUri(tree, c.docId))?.use { ins ->
+            val buf = ByteArray(GME_HEADER_BYTES)
+            var n = 0
+            while (n < buf.size) {
+                val r = ins.read(buf, n, buf.size - n)
+                if (r < 0) break
+                n += r
+            }
+            if (n == buf.size) parseGmeHeader(buf) else null
+        }
+    } catch (e: Exception) {
+        null
+    }
 
     /** Copies [source] to `<name>.tmp`, checks the size, then replaces `<name>` (SPEC section 4, steps 3 and 4). */
-    fun install(source: File, name: String, onProgress: (Long, Long) -> Unit): Unit = TODO("T4")
+    fun install(source: File, name: String, onProgress: (Long, Long) -> Unit) {
+        val tree = treeUri()
+        val root = rootUri(tree)
+        val total = source.length()
+        val before = children(tree)
+        val old = find(before, name)
+        val target = old?.name ?: name // keep the name the pen file has
+        val tmpName = "$target.tmp"
 
-    fun delete(name: String): Unit = TODO("T4")
+        // Remove an old tmp of an earlier try.
+        find(before, tmpName)?.let { deleteChild(tree, it) }
+
+        val tmpUri = io("Creating $tmpName") {
+            DocumentsContract.createDocument(resolver, root, "application/octet-stream", tmpName)
+        } ?: throw IOException("Creating $tmpName: the pen refused to create the file.")
+
+        try {
+            val created = displayName(tmpUri)
+            if (created != tmpName) throw IOException("The pen named the temporary file \"$created\" and not \"$tmpName\". Nothing was changed.")
+
+            io("Copying to the pen") {
+                (resolver.openFileDescriptor(tmpUri, "wt") ?: throw IOException("The pen would not open $tmpName for writing.")).use { pfd ->
+                    FileInputStream(source).use { ins ->
+                        val out = FileOutputStream(pfd.fileDescriptor)
+                        val buf = ByteArray(256 * 1024)
+                        var done = 0L
+                        onProgress(0, total)
+                        while (true) {
+                            val n = ins.read(buf)
+                            if (n < 0) break
+                            out.write(buf, 0, n)
+                            done += n
+                            onProgress(done, total)
+                        }
+                        out.flush()
+                        out.fd.sync()
+                    }
+                }
+            }
+
+            val onPen = io("Checking the copy") { querySize(tmpUri) }
+            if (onPen != total) throw IOException("The copy on the pen has $onPen bytes, expected $total. The old file was not changed.")
+        } catch (e: Throwable) {
+            // Before the delete of the old file: remove the tmp, the old file is intact.
+            try { DocumentsContract.deleteDocument(resolver, tmpUri) } catch (_: Exception) { }
+            throw e
+        }
+
+        // Point of no return: the copy is verified. Store the pending rename first, so that
+        // deleteLeftovers() finishes it instead of deleting the only complete copy.
+        prefs.edit().putString(KEY_PENDING, "$tmpName|$total|$target").commit()
+        if (old != null) {
+            try {
+                deleteChild(tree, old)
+            } catch (e: Throwable) {
+                prefs.edit().remove(KEY_PENDING).commit()
+                try { DocumentsContract.deleteDocument(resolver, tmpUri) } catch (_: Exception) { }
+                throw e
+            }
+        }
+        val renamed = try {
+            io("Renaming $tmpName") { DocumentsContract.renameDocument(resolver, tmpUri, target) }
+        } catch (e: IOException) {
+            throw IOException("The old file \"$target\" was deleted, but renaming the new copy failed. The new file is complete on the pen as \"$tmpName\". Reconnect the pen: the app finishes the rename then. (${e.message})", e)
+        }
+        val finalName = try { renamed?.let(::displayName) } catch (e: IOException) { null }
+        if (finalName != target) {
+            throw IOException("The old file \"$target\" was deleted, but the rename gave \"${finalName ?: "?"}\". The new file is complete on the pen; check its name.")
+        }
+        prefs.edit().remove(KEY_PENDING).commit()
+    }
+
+    private fun displayName(uri: Uri): String? = io("Reading a file name") {
+        resolver.query(uri, arrayOf(Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        }
+    }
+
+    private fun querySize(uri: Uri): Long = io("Reading a file size") {
+        resolver.query(uri, arrayOf(Document.COLUMN_SIZE), null, null, null)?.use { c ->
+            if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else -1L
+        } ?: -1L
+    }
+
+    fun delete(name: String) {
+        val tree = treeUri()
+        val c = find(children(tree), name) ?: return // already gone
+        deleteChild(tree, c)
+    }
+
+    private companion object {
+        const val KEY_TREE = "tree_uri"
+        const val KEY_PENDING = "pending_rename"
+    }
 }
