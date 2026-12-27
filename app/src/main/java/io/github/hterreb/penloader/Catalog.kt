@@ -49,8 +49,10 @@ class Catalog(
 
     /** Blocks. Crawls, saves and returns the catalog. On an exception the old cache is untouched. */
     fun refresh(onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }): List<CatalogEntry> {
-        val entries = crawl(onProgress)
-        val old = load().size
+        val oldEntries = load()
+        val oldFiles = oldEntries.flatMap { it.files }.associateBy { it.url }
+        val entries = crawl(oldFiles, onProgress)
+        val old = oldEntries.size
         if (entries.isEmpty() || entries.size * 2 < old) throw CatalogStructureException()
         val tmp = File(cacheFile.path + ".tmp")
         tmp.writeText(toJson(entries).toString())
@@ -69,7 +71,7 @@ class Catalog(
 
     private class Node(val id: String, val title: String, val hasSub: Boolean, val category: String)
 
-    private fun crawl(onProgress: (Int, Int) -> Unit): List<CatalogEntry> {
+    private fun crawl(oldFiles: Map<String, CatalogFile>, onProgress: (Int, Int) -> Unit): List<CatalogEntry> {
         val pool = Executors.newFixedThreadPool(parallelism)
         try {
             // Request failures propagate: invokeAll + Future.get rethrow them as ExecutionException.
@@ -83,11 +85,12 @@ class Catalog(
                 }
 
             val leaves = ArrayList<Node>()
-            var level = children(ROOT_ID, null)
+            val seen = HashSet<String>().apply { add(ROOT_ID) }
+            var level = children(ROOT_ID, null).filter { seen.add(it.id) }
             while (level.isNotEmpty()) {
                 leaves += level.filter { !it.hasSub }
                 val next = par(level.filter { it.hasSub }) { children(it.id, it.category) }
-                level = next.flatten()
+                level = next.flatten().filter { seen.add(it.id) }
             }
             val done = AtomicInteger()
             onProgress(0, leaves.size)
@@ -99,17 +102,23 @@ class Catalog(
             val unique = pages.flatMap { it.second }.distinct()
             val total = leaves.size + unique.size
             onProgress(done.get(), total)
+            val failed = AtomicInteger()
             val headers = unique.zip(par(unique) { url ->
-                val r = try { fetchGme(url) } catch (e: Exception) { null }
+                val r = try { fetchGme(url) } catch (e: Exception) { failed.incrementAndGet(); null }
                 onProgress(done.incrementAndGet(), total)
                 r
             }).toMap()
+            if (failed.get() * 10 > unique.size) {
+                throw IOException("Catalog refresh failed: ${failed.get()} of ${unique.size} file header requests failed")
+            }
             return pages.map { (n, urls) ->
                 CatalogEntry(
                     n.id, cleanTitle(n.title), articleNumbers(n.title), n.category,
                     urls.map { u ->
                         val r = headers[u]
-                        CatalogFile(u, filenameFromUrl(u), r?.header?.productId, r?.header?.date, r?.size)
+                        val o = oldFiles[u]
+                        if (r == null && o != null) o.copy(filename = filenameFromUrl(u))
+                        else CatalogFile(u, filenameFromUrl(u), r?.header?.productId, r?.header?.date, r?.size)
                     },
                 )
             }
@@ -140,12 +149,17 @@ internal fun articleNumbers(title: String): List<String> = FIVE_DIGITS.findAll(t
 
 /** All .gme URLs of a contents response (raw JSON text), unescaped, Safe Links unwrapped, without duplicates. */
 internal fun extractUrls(json: String): List<String> {
-    val text = json.replace("\\/", "/").replace("\\u0026", "&")
+    val text = Regex("""\\u([0-9a-fA-F]{4})""").replace(json.replace("\\/", "/")) { it.groupValues[1].toInt(16).toChar().toString() }
     return GME_URL.findAll(text).map { unwrapSafeLink(unescapeHtml(it.value)) }.distinct().toList()
 }
 
+private val NAMED = mapOf(
+    "szlig" to "\u00df", "auml" to "\u00e4", "ouml" to "\u00f6", "uuml" to "\u00fc",
+    "Auml" to "\u00c4", "Ouml" to "\u00d6", "Uuml" to "\u00dc", "nbsp" to "\u00a0",
+)
+
 private fun unescapeHtml(s: String): String =
-    Regex("&(#\\d+|#x[0-9a-fA-F]+|amp|quot|apos|lt|gt);").replace(s) {
+    Regex("&(#\\d+|#x[0-9a-fA-F]+|[a-zA-Z]+);").replace(s) {
         val v = it.groupValues[1]
         when {
             v == "amp" -> "&"
@@ -154,7 +168,8 @@ private fun unescapeHtml(s: String): String =
             v == "lt" -> "<"
             v == "gt" -> ">"
             v.startsWith("#x") -> v.substring(2).toInt(16).toChar().toString()
-            else -> v.substring(1).toInt().toChar().toString()
+            v.startsWith("#") -> v.substring(1).toInt().toChar().toString()
+            else -> NAMED[v] ?: it.value
         }
     }
 
@@ -168,7 +183,8 @@ internal fun unwrapSafeLink(url: String): String {
 /** URL basename, percent-decoded as UTF-8 (a literal + stays +), NFC. */
 internal fun filenameFromUrl(url: String): String {
     val base = url.substringBefore('#').substringBefore('?').substringAfterLast('/')
-    return Normalizer.normalize(URLDecoder.decode(base.replace("+", "%2B"), "UTF-8"), Normalizer.Form.NFC)
+    val decoded = try { URLDecoder.decode(base.replace("+", "%2B"), "UTF-8") } catch (e: IllegalArgumentException) { base }
+    return Normalizer.normalize(decoded, Normalizer.Form.NFC)
 }
 
 private fun toJson(entries: List<CatalogEntry>) = JSONArray().apply {

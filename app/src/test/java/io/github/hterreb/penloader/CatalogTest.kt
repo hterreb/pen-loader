@@ -80,7 +80,7 @@ class CatalogTest {
 
     @Test fun crawlHandlesObjectArrayAndNoLinkPages() {
         val progress = java.util.Collections.synchronizedList(ArrayList<Pair<Int, Int>>())
-        val result = catalog(gme = { if (it.endsWith("d.gme")) throw IOException("x") else hdr })
+        val result = catalog(gme = { if (it.endsWith("d.gme")) RemoteGme(null, 5) else hdr })
             .refresh { d, t -> progress += d to t }
         assertEquals(listOf("11", "21"), result.map { it.pageId })
         assertEquals(listOf("Cat A", "Cat B"), result.map { it.category })
@@ -88,7 +88,7 @@ class CatalogTest {
         assertEquals(listOf("a b.gme"), result[0].files.map { it.filename })
         assertEquals(45L, result[1].files[0].productId)
         assertNull(result[1].files[1].productId)
-        assertNull(result[1].files[1].size)
+        assertEquals(5L, result[1].files[1].size)
         assertEquals(6 to 6, progress.maxByOrNull { it.first }) // 3 leaves + 3 unique files
     }
 
@@ -102,7 +102,7 @@ class CatalogTest {
 
     @Test fun fiftyPercentRule() {
         val file = tmp.root.resolve("c.json")
-        val big = (1..10).map { sub("$it", "audiopen® Audiodatei T$it 1000$it", false) }
+        val big = (101..110).map { sub("$it", "audiopen® Audiodatei T$it 1000$it", false) }
         val bigText = { u: String ->
             when {
                 u.contains("/1779/subpages") -> """{"page.subpage":[${sub("10", "C", true)}]}"""
@@ -110,7 +110,6 @@ class CatalogTest {
                 else -> """{"body":["https:\/\/h\/f${u.substringAfter("pages/").substringBefore("/")}.gme"]}"""
             }
         }
-        // 10 entries, but the "10" leaf id collides nothing: ids 1..10
         assertEquals(10, Catalog(file, bigText, { hdr }).refresh().size)
         val before = file.readText()
         val small = { u: String ->
@@ -165,5 +164,48 @@ class CatalogTest {
         val now = System.currentTimeMillis()
         assertTrue(!c.isStale(now + 6L * 86_400_000))
         assertTrue(c.isStale(now + 8L * 86_400_000))
+    }
+
+    @Test fun headerFailureKeepsOldValuesAndTooManyFailuresThrow() {
+        val c = catalog()
+        val first = c.refresh()
+        val flaky = catalog(gme = { throw IOException("x") })
+        // 3 of 3 failed: more than 10 %.
+        assertThrows(IOException::class.java) { flaky.refresh() }
+        assertEquals(first, c.load())
+        // 1 of 20 failed: old values stay.
+        val n = 20
+        val text = { u: String ->
+            when {
+                u.contains("/1779/subpages") -> """{"page.subpage":[${sub("10", "C", true)}]}"""
+                u.contains("/10/subpages") -> """{"page.subpage":[${(1..n).joinToString(",") { sub("${100 + it}", "audiopen® Audiodatei T$it 1000$it", false) }}]}"""
+                else -> """{"body":["https:\/\/h\/f${u.substringAfter("pages/").substringBefore("/")}.gme"]}"""
+            }
+        }
+        val file = tmp.root.resolve("flaky.json")
+        Catalog(file, text, { hdr }).refresh()
+        val r = Catalog(file, text, { if (it.endsWith("f105.gme")) throw IOException("x") else RemoteGme(GmeHeader(9, "20250101"), 5) }).refresh()
+        val kept = r.first { it.pageId == "105" }.files[0]
+        assertEquals(45L, kept.productId)
+        assertEquals(1000L, kept.size)
+        assertEquals(9L, r.first { it.pageId == "106" }.files[0].productId)
+    }
+
+    @Test fun malformedPercentAndUnicodeEscapes() {
+        assertEquals("100%.gme", filenameFromUrl("https://h/100%.gme"))
+        assertEquals(listOf("https://h/Gro\u00dfe.gme"), extractUrls("""{"b":"https:\/\/h\/Gro&szlig;e.gme"}"""))
+        assertEquals(listOf("https://h/a&b.gme"), extractUrls("""{"b":"https:\/\/h\/a\u0026b.gme"}"""))
+        assertEquals(listOf("https://h/\u00fc.gme"), extractUrls("""{"b":"https:\/\/h\/\u00fc.gme"}"""))
+    }
+
+    @Test fun crawlSkipsCycles() {
+        val text = { u: String ->
+            when {
+                u.contains("/1779/subpages") -> """{"page.subpage":${sub("10", "A", true)}}"""
+                u.contains("/10/subpages") -> """{"page.subpage":[${sub("10", "A", true)},${sub("11", "audiopen® Audiodatei X 11111", false)}]}"""
+                else -> """{"body":["https:\/\/h\/x.gme"]}"""
+            }
+        }
+        assertEquals(listOf("11"), Catalog(tmp.root.resolve("cy.json"), text, { hdr }).refresh().map { it.pageId })
     }
 }
