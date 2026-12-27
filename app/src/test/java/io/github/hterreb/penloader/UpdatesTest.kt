@@ -96,9 +96,36 @@ class UpdatesTest {
         assertTrue(matchPenFile(pen(nfd, id = 7), listOf(e)) is Match.Found)
     }
 
-    @Test fun sameBasenameDifferentUrlsIsSeveral() {
-        val e = entry(cf("http://a/x.gme", "x.gme", 7), cf("http://b/x.gme", "x.gme", 7))
-        assertEquals(Match.SeveralMatches, matchPenFile(pen("x.gme", id = 7), listOf(e)))
+    private fun dup(vararg f: CatalogFile) = listOf(entry(*f))
+
+    @Test fun sameBasenameOneIdMatchIsFound() {
+        val l = dup(cf("http://a/x.gme", "x.gme", 7), cf("http://b/x.gme", "x.gme", 8))
+        assertEquals(Match.Found(l[0], l[0].files[0]), matchPenFile(pen("x.gme", id = 7), l))
+    }
+
+    @Test fun sameBasenameSeveralIdMatchesOneNewest() {
+        val l = dup(cf("http://a/x.gme", "x.gme", 7, "20100101"), cf("http://b/x.gme", "x.gme", 7, "20250101"), cf("http://c/x.gme", "x.gme", 8))
+        assertEquals(Match.Found(l[0], l[0].files[1]), matchPenFile(pen("x.gme", id = 7), l))
+    }
+
+    @Test fun sameBasenameSeveralIdMatchesNoneNewest() {
+        val l = dup(cf("http://a/x.gme", "x.gme", 7, "20100101"), cf("http://b/x.gme", "x.gme", 7, "20110101"))
+        assertEquals(Match.SeveralMatches, matchPenFile(pen("x.gme", id = 7), l))
+    }
+
+    @Test fun sameBasenameAllIdsDifferentIsMismatch() {
+        val l = dup(cf("http://a/x.gme", "x.gme", 8), cf("http://b/x.gme", "x.gme", 9))
+        assertEquals(Match.NameIdMismatch, matchPenFile(pen("x.gme", id = 7), l))
+    }
+
+    @Test fun sameBasenameUnknownCatalogIdIsSeveral() {
+        val l = dup(cf("http://a/x.gme", "x.gme", 8), cf("http://b/x.gme", "x.gme", null))
+        assertEquals(Match.SeveralMatches, matchPenFile(pen("x.gme", id = 7), l))
+    }
+
+    @Test fun sameBasenameUnknownPenIdIsSeveral() {
+        val l = dup(cf("http://a/x.gme", "x.gme", 7), cf("http://b/x.gme", "x.gme", 8))
+        assertEquals(Match.SeveralMatches, matchPenFile(pen("x.gme", id = null), l))
     }
 
     // checkPenFile

@@ -15,28 +15,36 @@ enum class Status(val label: String) {
     SEVERAL_MATCHES("Several matches"),
 }
 
+/** One candidate: Found. Several: Found only if exactly one has a date >= the local date. */
+private fun pick(c: List<Pair<CatalogEntry, CatalogFile>>, localDate: String?): Match {
+    val p = if (c.size == 1) c else c.filter { localDate != null && it.second.date.let { d -> d != null && d >= localDate } }
+    return p.singleOrNull()?.let { Match.Found(it.first, it.second) } ?: Match.SeveralMatches
+}
+
 /** SPEC section 7, step 1. */
 fun matchPenFile(file: PenFile, catalog: List<CatalogEntry>): Match {
     val pairs = catalog.flatMap { e -> e.files.map { e to it } }.distinctBy { it.second.url }
     val key = filenameKey(file.name)
     val byName = pairs.filter { filenameKey(it.second.filename) == key }
     val id = file.header?.productId
-    // Several URLs with the same basename: we cannot tell which book is meant, so never pick one.
-    if (byName.size > 1) return Match.SeveralMatches
+    val date = file.header?.date
+    if (byName.size > 1) {
+        // Same basename under several URLs: only the exact product ID may choose one. If no ID fits, never pick
+        // a book: NameIdMismatch when every candidate has a known, different ID, else SeveralMatches.
+        if (id == null) return Match.SeveralMatches
+        val same = byName.filter { it.second.productId == id }
+        return when {
+            same.isNotEmpty() -> pick(same, date)
+            byName.all { it.second.productId != null } -> Match.NameIdMismatch
+            else -> Match.SeveralMatches
+        }
+    }
     byName.singleOrNull()?.let { (e, f) ->
         return if (id != null && f.productId != null && f.productId != id) Match.NameIdMismatch else Match.Found(e, f)
     }
     if (id == null) return Match.NotInCatalog
     val byId = pairs.filter { it.second.productId == id }
-    val pick = when (byId.size) {
-        0 -> return Match.NotInCatalog
-        1 -> byId
-        else -> {
-            val local = file.header?.date
-            byId.filter { local != null && it.second.date.let { d -> d != null && d >= local } }
-        }
-    }
-    return pick.singleOrNull()?.let { Match.Found(it.first, it.second) } ?: Match.SeveralMatches
+    return if (byId.isEmpty()) Match.NotInCatalog else pick(byId, date)
 }
 
 /** SPEC section 7, step 3. A live product ID that differs from the pen file gives NAME_ID_MISMATCH. */
