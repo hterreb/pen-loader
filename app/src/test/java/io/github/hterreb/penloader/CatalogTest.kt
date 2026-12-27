@@ -208,4 +208,13 @@ class CatalogTest {
         }
         assertEquals(listOf("11"), Catalog(tmp.root.resolve("cy.json"), text, { hdr }).refresh().map { it.pageId })
     }
+
+    @Test fun samePageTwinsBecomeOneFile() {
+        val text = { u: String ->
+            if (u.contains("/1779/subpages")) """{"page.subpage":${sub("11", "audiopen® Audiodatei X 11111", false)}}"""
+            else """{"body":["https:\/\/h\/a\/x.gme https:\/\/h\/b\/x.gme https:\/\/h\/b\/y.gme"]}"""
+        }
+        val files = Catalog(tmp.root.resolve("tw.json"), text, { hdr }).refresh().single().files
+        assertEquals(listOf("https://h/a/x.gme", "https://h/b/y.gme"), files.map { it.url })
+    }
 }

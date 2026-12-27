@@ -119,7 +119,8 @@ class Catalog(
                         val o = oldFiles[u]
                         if (r == null && o != null) o.copy(filename = filenameFromUrl(u))
                         else CatalogFile(u, filenameFromUrl(u), r?.header?.productId, r?.header?.date, r?.size)
-                    },
+                    // One page can link the same file under two URLs. Keep one, or the match is ambiguous.
+                    }.distinctBy { if (it.productId == null) it.url else it.copy(url = "") },
                 )
             }
         } finally {
