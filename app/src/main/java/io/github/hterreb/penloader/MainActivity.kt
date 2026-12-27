@@ -185,8 +185,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!c) {
             connected = false; penFiles = emptyList(); freeBytes = null; checks.clear(); recompute()
         } else if (force || !connected) {
-            withContext(Dispatchers.IO) { runCatching { pen.deleteLeftovers() } }
+            val leftErr = withContext(Dispatchers.IO) { runCatching { pen.deleteLeftovers() }.exceptionOrNull() }
             val (files, free) = withContext(Dispatchers.IO) { pen.list() to pen.freeBytes() }
+            if (leftErr != null) message = "Could not remove leftover files: ${errMsg(leftErr)}"
             connected = true; freeBytes = free; penFiles = files
             val keep = files.associateBy { it.name }
             checks.keys.toList().forEach { k -> if (keep[k] == null) checks.remove(k) }
@@ -236,7 +237,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         checks.clear()
         val files = penFiles
         setOp("Checking for updates", bytes = false)
-        var done = 0L
+        val done = java.util.concurrent.atomic.AtomicInteger()
         withContext(Dispatchers.IO) {
             val sem = Semaphore(4)
             coroutineScope {
@@ -252,7 +253,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                 Check(error = errMsg(e))
                             }
                             checks[f.name] = r
-                            op = op?.copy(done = ++done, total = files.size.toLong())
+                            val n = done.incrementAndGet().toLong()
+                            withContext(Dispatchers.Main) { op = op?.copy(done = n, total = files.size.toLong()) }
                         }
                     }
                 }.awaitAll()
@@ -275,9 +277,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         try {
             setOp("${prefix}Copying $penName to pen")
             pen.install(f, penName, progress)
-        } catch (e: IOException) {
-            runCatching { pen.deleteLeftovers() } // the install has ended, so this is safe
-            throw e
         } finally {
             f.delete()
         }
@@ -495,6 +494,10 @@ fun PenScreen(vm: MainViewModel, onSelectPen: () -> Unit) {
                     when {
                         chk?.error != null -> Badge("Check failed: ${chk.error}", error = true)
                         chk?.status != null -> Badge(chk.status.label, error = chk.status != Status.UP_TO_DATE && chk.status != Status.UPDATE_AVAILABLE, good = chk.status == Status.UP_TO_DATE)
+                        m is Match.NotInCatalog -> Badge(Status.NOT_IN_CATALOG.label, error = true)
+                        m is Match.NameIdMismatch -> Badge(Status.NAME_ID_MISMATCH.label, error = true)
+                        m is Match.SeveralMatches -> Badge(Status.SEVERAL_MATCHES.label, error = true)
+                        else -> Badge("Not checked")
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -524,7 +527,8 @@ fun PenScreen(vm: MainViewModel, onSelectPen: () -> Unit) {
 @Composable
 fun SearchScreen(vm: MainViewModel, onSelectPen: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
-    val results = remember(query, vm.catalogEntries) { if (query.isBlank()) emptyList() else searchCatalog(vm.catalogEntries, query).take(100) }
+    val all = remember(query, vm.catalogEntries) { if (query.isBlank()) emptyList() else searchCatalog(vm.catalogEntries, query) }
+    val results = all.take(100)
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(
             value = query, onValueChange = { query = it }, singleLine = true,
@@ -536,6 +540,7 @@ fun SearchScreen(vm: MainViewModel, onSelectPen: () -> Unit) {
             if (vm.catalogEntries.isEmpty()) item(key = "empty") {
                 Text("The catalog is not loaded. Use the menu: Refresh catalog.", Modifier.padding(12.dp))
             } else if (query.isNotBlank() && results.isEmpty()) item(key = "none") { Text("No results", Modifier.padding(12.dp)) }
+            if (all.size > 100) item(key = "cut") { Text("First 100 of ${all.size} results", Modifier.padding(horizontal = 12.dp)) }
             items(results, key = { it.pageId }) { e ->
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
                     Text(e.title, style = MaterialTheme.typography.titleMedium)
