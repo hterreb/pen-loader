@@ -120,7 +120,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var catalogEntries by mutableStateOf<List<CatalogEntry>>(emptyList())
     var matches by mutableStateOf<Map<String, Match>>(emptyMap())
     var onPen by mutableStateOf<Map<String, String>>(emptyMap()) // catalog file URL -> pen file name
-    var penNameKeys by mutableStateOf<Set<String>>(emptySet())
     val checks = mutableStateMapOf<String, Check>()
     var op by mutableStateOf<Op?>(null)
     var catalogProgress by mutableStateOf<Pair<Int, Int>?>(null)
@@ -146,7 +145,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val m = penFiles.associate { it.name to matchPenFile(it, catalogEntries) }
         matches = m
         onPen = m.entries.mapNotNull { (n, v) -> (v as? Match.Found)?.let { it.file.url to n } }.toMap()
-        penNameKeys = penFiles.map { filenameKey(it.name) }.toSet()
     }
 
     private fun setOp(label: String, bytes: Boolean = true) {
