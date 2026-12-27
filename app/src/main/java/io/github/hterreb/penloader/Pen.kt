@@ -98,15 +98,37 @@ class Pen(private val context: Context) {
         false
     }
 
-    /** Deletes `*.gme.tmp` files that an interrupted copy left in the root. Call it on each connect. */
+    /**
+     * Deletes `*.gme.tmp` files that an interrupted copy left in the root. Call it on each connect.
+     * One exception: a verified copy whose rename is pending (the old file is already deleted) is renamed, not deleted.
+     */
     fun deleteLeftovers() {
         val tree = treeUri()
+        val pending = prefs.getString(KEY_PENDING, null)?.split("|", limit = 3)?.takeIf { it.size == 3 }
+        val list = children(tree)
         val failed = ArrayList<String>()
-        for (c in children(tree)) {
+        for (c in list) {
             if (c.isDir || !c.name.lowercase(Locale.ROOT).endsWith(".gme.tmp")) continue
-            try { deleteChild(tree, c) } catch (e: IOException) { failed += c.name }
+            try {
+                val target = c.name.dropLast(4)
+                if (pending != null && norm(pending[0]) == norm(c.name) && pending[1].toLongOrNull() == c.size &&
+                    find(list, target) == null
+                ) {
+                    val renamed = io("Finishing the rename of ${c.name}") {
+                        DocumentsContract.renameDocument(resolver, docUri(tree, c.docId), pending[2])
+                    }
+                    if (renamed == null || displayName(renamed) != pending[2]) {
+                        throw IOException("Finishing the rename of ${c.name} failed. The complete file stays on the pen as \"${c.name}\".")
+                    }
+                } else {
+                    deleteChild(tree, c)
+                }
+            } catch (e: IOException) {
+                failed += c.name
+            }
         }
-        if (failed.isNotEmpty()) throw IOException("Could not delete leftover files on the pen: ${failed.joinToString()}.")
+        if (failed.isEmpty()) prefs.edit().remove(KEY_PENDING).commit()
+        else throw IOException("Could not delete or finish leftover files on the pen: ${failed.joinToString()}.")
     }
 
     private fun deleteChild(tree: Uri, c: Child) {
@@ -173,7 +195,7 @@ class Pen(private val context: Context) {
             if (created != tmpName) throw IOException("The pen named the temporary file \"$created\" and not \"$tmpName\". Nothing was changed.")
 
             io("Copying to the pen") {
-                resolver.(resolver.openFileDescriptor(tmpUri, "wt") ?: throw IOException("The pen would not open $tmpName for writing.")).use { pfd ->
+                (resolver.openFileDescriptor(tmpUri, "wt") ?: throw IOException("The pen would not open $tmpName for writing.")).use { pfd ->
                     FileInputStream(source).use { ins ->
                         val out = FileOutputStream(pfd.fileDescriptor)
                         val buf = ByteArray(256 * 1024)
@@ -200,11 +222,14 @@ class Pen(private val context: Context) {
             throw e
         }
 
-        // Point of no return: the copy is verified.
+        // Point of no return: the copy is verified. Store the pending rename first, so that
+        // deleteLeftovers() finishes it instead of deleting the only complete copy.
+        prefs.edit().putString(KEY_PENDING, "$tmpName|$total|$target").commit()
         if (old != null) {
             try {
                 deleteChild(tree, old)
             } catch (e: Throwable) {
+                prefs.edit().remove(KEY_PENDING).commit()
                 try { DocumentsContract.deleteDocument(resolver, tmpUri) } catch (_: Exception) { }
                 throw e
             }
@@ -212,12 +237,13 @@ class Pen(private val context: Context) {
         val renamed = try {
             io("Renaming $tmpName") { DocumentsContract.renameDocument(resolver, tmpUri, target) }
         } catch (e: IOException) {
-            throw IOException("The old file \"$target\" was deleted, but renaming the new copy failed. The new file is complete on the pen as \"$tmpName\". Rename it to \"$target\" by hand. (${e.message})", e)
+            throw IOException("The old file \"$target\" was deleted, but renaming the new copy failed. The new file is complete on the pen as \"$tmpName\". Reconnect the pen: the app finishes the rename then. (${e.message})", e)
         }
         val finalName = try { renamed?.let(::displayName) } catch (e: IOException) { null }
         if (finalName != target) {
             throw IOException("The old file \"$target\" was deleted, but the rename gave \"${finalName ?: "?"}\". The new file is complete on the pen; check its name.")
         }
+        prefs.edit().remove(KEY_PENDING).commit()
     }
 
     private fun displayName(uri: Uri): String? = io("Reading a file name") {
@@ -240,5 +266,6 @@ class Pen(private val context: Context) {
 
     private companion object {
         const val KEY_TREE = "tree_uri"
+        const val KEY_PENDING = "pending_rename"
     }
 }
