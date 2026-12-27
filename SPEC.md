@@ -28,8 +28,8 @@
 |---|---|
 | Catalog source | The Publisher service portal runs MindTouch and has an anonymous JSON API. Root page: id `1779` ("audiopen® Audiodateien"). |
 | List pages | `GET https://service.example.org/@api/deki/pages/{id}/subpages?dream.out.format=json&limit=all`. Recurse while `@subpages == "true"`. `page.subpage` is an object when only one subpage exists, not an array. |
-| Catalog size | 16 categories, 280 leaf pages, 312 unique .gme URLs. 4 pages have no .gme link. |
-| Find the file link | `GET .../pages/{id}/contents?format=html&dream.out.format=json`. Unescape `\/`, then use regex `https?://[^"'\s<>]+?\.gme`. Some pages have 2 files (2 editions, for example a `_RL` suffix). |
+| Catalog size | The root page has 16 children: 12 categories with files and 4 empty link pages. 280 leaf pages, 312 unique .gme URLs. 4 pages have no .gme link. One page links the same file under two URLs. |
+| Find the file link | `GET .../pages/{id}/contents?format=html&dream.out.format=json`. Unescape `\/`, then use regex `https?://[^"'\s<>]+?\.gme`. Some pages have 2 files (2 editions, for example a `_RL` suffix). Decode HTML entities in the link: 2 links contain `&szlig;`. |
 | File hosts | `cdn.example.org`, `files.example.org`. One link is wrapped in an Outlook Safe Links URL: take its `url` query parameter. |
 | Crawl time | About 23 s with 4 parallel requests (measured from a Mac). |
 | File servers | Both hosts send `Content-Length` and `Last-Modified` on HEAD. A request with `Range: bytes=0-127` gets `206` and `Content-Range: bytes 0-127/<total size>`, so one request gives the header and the file size. |
@@ -48,11 +48,12 @@
 
 - **Language and UI:** Kotlin, Jetpack Compose, one Activity, no navigation library (two screens, switched with a state variable).
 - **minSdk 29 (Android 10):** The app must also run on other family phones. All APIs in this spec exist in API 29.
-- **Dependencies:** Compose and `androidx.documentfile`, nothing more. Use `HttpURLConnection` for HTTP and the built-in `org.json` for JSON. No Retrofit, no Room, no DI framework.
+- **Dependencies:** Compose, nothing more. The app uses `DocumentsContract` directly, so `androidx.documentfile` is not necessary. Use `HttpURLConnection` for HTTP and the built-in `org.json` for JSON. No Retrofit, no Room, no DI framework.
 - **Pen access (Storage Access Framework):**
   - The first time, the app sends `ACTION_OPEN_DOCUMENT_TREE`, the user selects the USB drive, and the app calls `takePersistableUriPermission`. The app keeps the tree URI in SharedPreferences.
   - Each time the app starts, it checks that the URI exists and is writable. If it is, the pen is connected. If not, the app shows a "Select pen" button.
-  - Free space comes from the root row (`COLUMN_AVAILABLE_BYTES` from `DocumentsContract.buildRootsUri`). `StatFs` does not work with SAF.
+  - Free space comes from `Os.fstatvfs` on a file descriptor of the root document (tested on emulators with API 29 and 36). The root row (`COLUMN_AVAILABLE_BYTES`) needs `MANAGE_DOCUMENTS`, which a normal app cannot get. `StatFs` does not work with SAF.
+  - From Android 11 on, the system picker blocks the root folder of an SD card, but it allows the root folder of a USB drive (AOSP `ExternalStorageProvider`). The virtual disk of the emulator counts as an SD card, so only a real pen can show this.
   - **Risk:** The persisted URI can stop working when the pen is plugged in again. If that happens often on the S24, the fallback is libaums (raw USB plus its own FAT32 code). Add libaums only when SAF fails in a real test.
 - **Catalog cache:** One JSON file in `filesDir`. 312 rows do not need a database.
 - **Download and copy (the pen must stay readable at all times):**
@@ -61,7 +62,9 @@
   3. Copy to the pen as `<name>.tmp`. The pen ignores this name because it does not end in `.gme`.
   4. Delete the old `<name>`, then rename `<name>.tmp` to `<name>` (`DocumentsContract.renameDocument`).
   5. Delete the cache file.
-- **Long copies:** A copy of 180 MB to the pen can take minutes. Keep the screen on while the copy runs (`FLAG_KEEP_SCREEN_ON`). v1 has no foreground service. If Android stops the app during a copy, step 3 makes sure the old file is still intact. Each time the app connects to the pen, it deletes leftover `*.tmp` files.
+
+  Before step 3, the app compares the product ID of the download with the file of the same name on the pen. If they are different, it stops.
+- **Long copies:** A copy of 180 MB to the pen can take minutes. Keep the screen on while the copy runs (`FLAG_KEEP_SCREEN_ON`). v1 has no foreground service. If Android stops the app during a copy, step 3 makes sure the old file is still intact. Each time the app connects to the pen, it deletes leftover `*.gme.tmp` files. Exception: if the app was stopped between the delete and the rename in step 4, it finishes the rename, because the `.tmp` file is then the only copy.
 
 ## 5. Screens
 
@@ -145,8 +148,8 @@
 
 ## 10. Size and delivery
 
-- One Gradle module with about 6 Kotlin files: `MainActivity` (Compose UI), `Catalog` (crawl and cache), `Gme` (header parser), `Pen` (SAF operations), `Updates` (status logic) and the tests.
-- About 600 to 900 lines of code.
+- One Gradle module with 6 Kotlin files: `MainActivity` (Compose UI), `Catalog` (crawl and cache), `Gme` (header parser), `Http` (requests and download), `Pen` (SAF operations), `Updates` (status logic) and the tests.
+- About 1300 lines of code, plus tests.
 - Delivery: a signed APK. Copy the file to the phone (USB, cloud or Quick Share) and tap it to install. No developer options or adb.
 - Build machine: the Mac has JDK 25 but no Android SDK (checked 2026-12-27). A build needs the Android command-line tools and JDK 21.
 
@@ -157,4 +160,4 @@
 3. Matching by product ID: **in v1** (section 7).
 4. Catalog: **German only** (service.example.org).
 5. Install: **APK file**, installed by tap (section 10).
-6. Build: **not started**. The work stops at this spec for now.
+6. Build: **v1 is built** (2026-12-27). `ROADMAP.md` shows the status. The manual tests with the real pen are open.
