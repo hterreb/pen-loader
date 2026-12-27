@@ -1,0 +1,13 @@
+.remember/
+.claude/
+.gradle/
+.kotlin/
+.idea/
+build/
+local.properties
+*.apk
+*.aab
+*.jks
+*.keystore
+signing.properties
+.DS_Store
