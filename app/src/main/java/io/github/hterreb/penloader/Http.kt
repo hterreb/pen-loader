@@ -1,20 +1,136 @@
 package io.github.hterreb.penloader
 
 import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
 
 /** Live state of a .gme file on the server. [header] is null when the bytes are not a GME header. */
 data class RemoteGme(val header: GmeHeader?, val size: Long)
 
 // All functions block. Call them on Dispatchers.IO. All throw IOException on failure.
 
+private const val USER_AGENT = "PenLoader/1.0"
+private const val TIMEOUT_MS = 30_000
+private const val MAX_REDIRECTS = 5
+
+/** Portal URLs can hold raw spaces or non-ASCII characters. Escape those, keep existing %xx. */
+private fun escapeUrl(url: String): String {
+    val sb = StringBuilder()
+    var i = 0
+    while (i < url.length) {
+        val cp = url.codePointAt(i)
+        i += Character.charCount(cp)
+        if (cp in 0x21..0x7E) sb.appendCodePoint(cp)
+        else for (b in String(Character.toChars(cp)).toByteArray(Charsets.UTF_8)) sb.append("%%%02X".format(b.toInt() and 0xFF))
+    }
+    return sb.toString()
+}
+
+/** Opens [url] and follows redirects by hand, because HttpURLConnection does not cross http and https. */
+private fun open(url: String, headers: Map<String, String>): HttpURLConnection {
+    var target = URL(escapeUrl(url))
+    repeat(MAX_REDIRECTS + 1) {
+        val c = target.openConnection() as? HttpURLConnection ?: throw IOException("Not an HTTP URL: $url")
+        c.instanceFollowRedirects = false
+        c.connectTimeout = TIMEOUT_MS
+        c.readTimeout = TIMEOUT_MS
+        c.setRequestProperty("User-Agent", USER_AGENT)
+        headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
+        val code = c.responseCode
+        val loc = c.getHeaderField("Location")
+        if (code in intArrayOf(301, 302, 303, 307, 308) && loc != null) {
+            c.disconnect()
+            target = URL(target, escapeUrl(loc))
+        } else return c
+    }
+    throw IOException("Too many redirects: $url")
+}
+
+/** One retry for IOException. Used for GETs only. */
+private fun <T> withRetry(block: () -> T): T = try { block() } catch (e: IOException) { block() }
+
+private fun readUpTo(input: InputStream, max: Int): ByteArray {
+    val buf = ByteArray(max)
+    var n = 0
+    while (n < max) {
+        val r = input.read(buf, n, max - n)
+        if (r < 0) break
+        n += r
+    }
+    return buf.copyOf(n)
+}
+
 /** GET as UTF-8 text. Neutral User-Agent, 30 s timeouts, one retry. */
-fun httpGetText(url: String): String = TODO("T1")
+fun httpGetText(url: String): String = withRetry {
+    val c = open(url, mapOf("Accept-Encoding" to "identity"))
+    try {
+        if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode} for $url")
+        c.inputStream.use { String(it.readBytes(), Charsets.UTF_8) }
+    } finally {
+        c.disconnect()
+    }
+}
 
 /** One `Range: bytes=0-127` request. The size comes from Content-Range. */
-fun fetchRemoteGme(url: String): RemoteGme = TODO("T1")
+fun fetchRemoteGme(url: String): RemoteGme = withRetry {
+    val c = open(url, mapOf("Range" to "bytes=0-${GME_HEADER_BYTES - 1}", "Accept-Encoding" to "identity"))
+    try {
+        val size = when (c.responseCode) {
+            206 -> c.getHeaderField("Content-Range")?.let { Regex("/(\\d+)\\s*$").find(it) }
+                ?.groupValues?.get(1)?.toLongOrNull()
+            200 -> c.getHeaderFieldLong("Content-Length", -1).takeIf { it >= 0 }
+            else -> throw IOException("HTTP ${c.responseCode} for $url")
+        } ?: throw IOException("No size known for $url")
+        // On 200 the server ignored Range. Read only the first bytes, never the whole body.
+        val bytes = c.inputStream.use { readUpTo(it, GME_HEADER_BYTES) }
+        RemoteGme(parseGmeHeader(bytes), size)
+    } finally {
+        c.disconnect()
+    }
+}
 
 /**
  * Downloads to `dir/<filename>.part` and verifies byte count and magic (SPEC section 4, steps 1 and 2).
  * On any failure it deletes the part file and throws. [onProgress] gets (bytes done, bytes total).
+ * Returns the verified `.part` file.
  */
-fun downloadGme(url: String, dir: File, filename: String, onProgress: (Long, Long) -> Unit): File = TODO("T1")
+fun downloadGme(url: String, dir: File, filename: String, onProgress: (Long, Long) -> Unit): File {
+    if (filename.isEmpty() || filename == "." || filename == ".." ||
+        filename.any { it == '/' || it == '\\' || it == '\u0000' }
+    ) throw IOException("Bad file name: $filename")
+    val part = File(dir, "$filename.part")
+    try {
+        val c = open(url, mapOf("Accept-Encoding" to "identity"))
+        try {
+            if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode} for $url")
+            val total = c.getHeaderFieldLong("Content-Length", -1)
+            if (total < 0) throw IOException("No Content-Length for $url")
+            var done = 0L
+            c.inputStream.use { input ->
+                part.outputStream().use { out ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        done += n
+                        onProgress(done, total)
+                    }
+                }
+            }
+            if (done != total) throw IOException("Size mismatch: got $done of $total bytes")
+        } finally {
+            c.disconnect()
+        }
+        val head = part.inputStream().use { readUpTo(it, 0x21 + 9) }
+        if (head.size < 0x21 + 9 || String(head, 0x21, 9, Charsets.US_ASCII) != "CHOMPTECH") {
+            throw IOException("Not a GME file (bad magic)")
+        }
+        return part
+    } catch (t: Throwable) {
+        part.delete()
+        throw t
+    }
+}
