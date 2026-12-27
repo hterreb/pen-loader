@@ -229,8 +229,10 @@ class Pen(private val context: Context) {
             try {
                 deleteChild(tree, old)
             } catch (e: Throwable) {
-                prefs.edit().remove(KEY_PENDING).commit()
-                try { DocumentsContract.deleteDocument(resolver, tmpUri) } catch (_: Exception) { }
+                // Keep the pending entry unless the tmp is really gone: the old file may be gone too, and
+                // deleteLeftovers() only renames when the target is missing, so keeping it is harmless.
+                val tmpGone = try { DocumentsContract.deleteDocument(resolver, tmpUri) } catch (_: Exception) { false }
+                if (tmpGone) prefs.edit().remove(KEY_PENDING).commit()
                 throw e
             }
         }
