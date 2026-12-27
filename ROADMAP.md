@@ -1,6 +1,6 @@
 # Pen Loader: roadmap
 
-> summary: Build plan for Pen Loader (SPEC.md). It lists the tasks T0 to T7, the files each task owns,
+> summary: Build plan for Pen Loader (SPEC.md). It lists the tasks T0 to T8, the files each task owns,
 > the dependencies, the done criteria and the current status. The Kotlin signatures in
 > `app/src/main/java/io/github/hterreb/penloader/` are the contract between the tasks.
 
@@ -16,6 +16,7 @@
 | T5 | Compose UI: pen screen and search screen | `MainActivity.kt` | T0 to build | done |
 | T6 | Integration and end-to-end test on emulators (API 29 and a current API) | fixes in all files | T0 to T5 | done |
 | T7 | Independent review against the spec, README, signed APK | `README.md`, fixes | T6 | done |
+| T8 | Test with the real pen on the S24 Ultra (Android 17) | `ROADMAP.md`, fixes | T7 | planned for 2026-12-28 |
 
 T0 to T5 run in parallel. Each task has its own git worktree and branch. The operator merges into `main`.
 
@@ -43,3 +44,14 @@ All 71 unit tests pass on the JVM.
 The numbers are the manual tests in SPEC section 9. The emulators cannot show if the picker accepts the root folder of the
 real pen, if the permission stays after the pen is plugged in again, and what status `WN.gme` gets.
 Test these on the S24 Ultra first.
+
+## T8: test with the real pen
+
+Version 1.0 is installed on the S24 Ultra and it opens (2026-12-28). The emulator tests did not include Android 17.
+
+1. Select the root folder of the pen. If the picker refuses it, use the libaums fallback from the spec.
+2. Count the files in the pen list. SPEC section 2 says 27 files, section 9 says 29. Correct the wrong number.
+3. Unplug the pen and plug it in again. The app must find the pen and not ask for the folder again.
+4. Do the manual tests 2 to 6 in SPEC section 9. Record the status of `WN.gme`.
+5. Repeat the manual tests 1 and 2 on a phone with Android 10 to 13.
+6. Write the results in the "Real pen" column above.
