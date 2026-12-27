@@ -104,8 +104,8 @@ private fun errMsg(e: Throwable): String {
     return e.message ?: e.javaClass.simpleName
 }
 
-private fun mb(b: Long) = "%.0f MB".format(b / 1048576.0)
-private fun size(b: Long) = if (b >= 1L shl 30) "%.1f GB".format(b / 1073741824.0) else mb(b)
+private fun mb(b: Long) = "%.0f MB".format(b / 1_000_000.0)
+private fun size(b: Long) = if (b >= 1_000_000_000L) "%.1f GB".format(b / 1_000_000_000.0) else mb(b)
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val pen = Pen(app)
@@ -242,6 +242,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun checkUpdates() = launchOp("Checking for updates", cancellable = true) {
         if (catalogEntries.isEmpty()) { message = "The catalog is not loaded yet. Use Refresh catalog."; return@launchOp }
+        connect(true) // re-read the pen: the headers must be current (SPEC section 7, step 1)
+        if (!connected) { message = "Pen not connected"; return@launchOp }
         checks.clear()
         val files = penFiles
         setOp("Checking for updates", bytes = false)
@@ -437,7 +439,7 @@ fun MainScreen(vm: MainViewModel, onSelectPen: () -> Unit) {
             vm.op?.let { o ->
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
                     val unit = if (o.bytes) "MB" else "files"
-                    val div = if (o.bytes) 1048576.0 else 1.0
+                    val div = if (o.bytes) 1_000_000.0 else 1.0
                     val fmt = "%.0f"
                     Text(
                         if (o.total > 0) "${o.label}: ${fmt.format(o.done / div)} of ${fmt.format(o.total / div)} $unit" else o.label,
@@ -570,11 +572,13 @@ fun SearchScreen(vm: MainViewModel, onSelectPen: () -> Unit) {
                     )
                     for (f in e.files) {
                         val penName = vm.onPen[f.url]
-                        val mismatch = penName == null && filenameKey(f.filename) in vm.penNameKeys
+                        val sameName = if (penName == null) vm.penFiles.firstOrNull { filenameKey(it.name) == filenameKey(f.filename) } else null
+                        val mm = sameName?.let { vm.matches[it.name] }
                         Text(f.filename, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         when {
                             penName != null -> Badge("On pen", good = true)
-                            mismatch -> Badge("Name/ID mismatch: the pen has a different book under this name", error = true)
+                            mm is Match.SeveralMatches -> Badge(Status.SEVERAL_MATCHES.label, error = true)
+                            sameName != null -> Badge("Name/ID mismatch: the pen has a different book under this name", error = true)
                             else -> Button(
                                 onClick = { vm.add(f) }, enabled = vm.connected && !vm.busy,
                                 modifier = Modifier.heightIn(min = 48.dp),
