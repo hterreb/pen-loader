@@ -112,6 +112,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val catalog = Catalog(File(app.filesDir, "catalog.json"))
     private val cacheDir = app.cacheDir
 
+    private companion object { val transferLock = Any() }
+
     var connected by mutableStateOf(false)
     var penFiles by mutableStateOf<List<PenFile>>(emptyList())
     var freeBytes by mutableStateOf<Long?>(null)
@@ -129,8 +131,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var lastTick = 0L
 
     init {
-        cacheDir.listFiles { f -> f.name.endsWith(".part") }?.forEach { it.delete() }
         viewModelScope.launch {
+            // The lock keeps this from deleting the part file of a transfer that an older ViewModel still runs.
+            withContext(Dispatchers.IO) {
+                synchronized(transferLock) { cacheDir.listFiles { f -> f.name.endsWith(".part") }?.forEach { it.delete() } }
+            }
             catalogEntries = withContext(Dispatchers.IO) { catalog.load() }
             recompute()
             if (withContext(Dispatchers.IO) { catalog.isStale() }) refreshCatalog()
@@ -180,6 +185,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun cancel() { cancelled = true }
 
+    override fun onCleared() { cancelled = true }
+
     private suspend fun connect(force: Boolean) {
         val c = withContext(Dispatchers.IO) { pen.isConnected() }
         if (!c) {
@@ -208,6 +215,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (uri == null) { message = "No pen selected"; return }
         launchOp("Connecting to pen") {
             withContext(Dispatchers.IO) { pen.select(uri) }
+            checks.clear()
             connect(true)
             if (!connected) message = "The selected folder is not usable as a pen"
         }
@@ -265,7 +273,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Live size, space check, download, copy under [penName], cache cleanup. Blocks. */
-    private fun transfer(url: String, catalogName: String, penName: String, prefix: String = "") {
+    private fun transfer(url: String, catalogName: String, penName: String, prefix: String = "") =
+        synchronized(transferLock) { transferLocked(url, catalogName, penName, prefix) }
+
+    private fun transferLocked(url: String, catalogName: String, penName: String, prefix: String) {
         setOp("${prefix}Checking $penName")
         val needed = fetchRemoteGme(url).size
         val free = pen.freeBytes()
@@ -275,6 +286,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         setOp("${prefix}Downloading $penName")
         val f = downloadGme(url, cacheDir, catalogName, progress)
         try {
+            val remoteId = f.inputStream().use { ins ->
+                val b = ByteArray(GME_HEADER_BYTES); var n = 0
+                while (n < b.size) { val r = ins.read(b, n, b.size - n); if (r < 0) break; n += r }
+                b.copyOf(n)
+            }.let(::parseGmeHeader)?.productId
+            val onPenId = penFiles.firstOrNull { filenameKey(it.name) == filenameKey(penName) }?.header?.productId
+            if (remoteId != null && onPenId != null && remoteId != onPenId) {
+                throw IOException("$penName on the pen is a different book (product ID $onPenId) than the download (ID $remoteId). The pen was not changed.")
+            }
             setOp("${prefix}Copying $penName to pen")
             pen.install(f, penName, progress)
         } finally {
