@@ -102,7 +102,9 @@ class Pen(private val context: Context) {
      * Deletes `*.gme.tmp` files that an interrupted copy left in the root. Call it on each connect.
      * One exception: a verified copy whose rename is pending (the old file is already deleted) is renamed, not deleted.
      */
-    fun deleteLeftovers() {
+    fun deleteLeftovers(): Unit = synchronized(LOCK) { deleteLeftoversLocked() }
+
+    private fun deleteLeftoversLocked() {
         val tree = treeUri()
         val pending = prefs.getString(KEY_PENDING, null)?.split("|", limit = 3)?.takeIf { it.size == 3 }
         val list = children(tree)
@@ -174,7 +176,10 @@ class Pen(private val context: Context) {
     }
 
     /** Copies [source] to `<name>.tmp`, checks the size, then replaces `<name>` (SPEC section 4, steps 3 and 4). */
-    fun install(source: File, name: String, onProgress: (Long, Long) -> Unit) {
+    fun install(source: File, name: String, onProgress: (Long, Long) -> Unit): Unit =
+        synchronized(LOCK) { installLocked(source, name, onProgress) }
+
+    private fun installLocked(source: File, name: String, onProgress: (Long, Long) -> Unit) {
         val tree = treeUri()
         val root = rootUri(tree)
         val total = source.length()
@@ -227,6 +232,9 @@ class Pen(private val context: Context) {
         prefs.edit().putString(KEY_PENDING, "$tmpName|$total|$target").commit()
         if (old != null) {
             try {
+                // Last check: the tmp must still be there with the verified size.
+                val now = io("Checking the copy") { querySize(tmpUri) }
+                if (now != total) throw IOException("The copy on the pen changed or vanished (size $now, expected $total). The old file was not changed.")
                 deleteChild(tree, old)
             } catch (e: Throwable) {
                 // Keep the pending entry unless the tmp is really gone: the old file may be gone too, and
@@ -260,13 +268,17 @@ class Pen(private val context: Context) {
         } ?: -1L
     }
 
-    fun delete(name: String) {
+    fun delete(name: String): Unit = synchronized(LOCK) { deleteLocked(name) }
+
+    private fun deleteLocked(name: String) {
         val tree = treeUri()
         val c = find(children(tree), name) ?: return // already gone
         deleteChild(tree, c)
     }
 
     private companion object {
+        /** One lock for all Pen instances: a second instance must not delete the tmp of a running install. */
+        val LOCK = Any()
         const val KEY_TREE = "tree_uri"
         const val KEY_PENDING = "pending_rename"
     }
