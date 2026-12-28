@@ -1,0 +1,103 @@
+# Google Play listing: Pen Loader
+
+> summary: Store listing text for Pen Loader in en-US (default) and de-DE: app name, short description and full
+> description with character counts. Counts come from `python3 store/check_listing.py`, which reads this file.
+> No pen or publisher brand names. Limits: name 30, short 80, full 4000.
+
+## en-US (default)
+
+### App name (27 / 30 characters)
+
+```text
+Pen Loader: Audio Pen Files
+```
+
+### Short description (62 / 80 characters)
+
+```text
+Copy audio files from your phone to an audio pen over USB OTG.
+```
+
+### Full description (2330 / 4000 characters)
+
+```text
+Pen Loader puts audio files on an audio pen. An audio pen is a talking pen for books. The pen plays the files when you touch a book.
+
+Connect the pen to your phone with a USB OTG cable. The pen must appear as a USB drive. Pen Loader then copies files from your phone to the pen, shows the files that are on the pen, deletes files you do not need, and shows the free space.
+
+WHAT YOU CAN DO
+- Copy audio files from your phone to the pen.
+- See all audio files on the pen, with file size.
+- Delete files from the pen.
+- See the free space on the pen before you copy.
+- Optional: type the address of an online catalog, or tap a known catalog. Then search the catalog, download files and send them to the pen.
+- Optional: check if the files on the pen are up to date with the catalog.
+
+FILE TYPES
+The app lists, copies and deletes these file types: gme, kii, ouf, mp3, wav, ogg, bnl and ap4. The app does not change other files on the pen.
+
+SAFE COPY
+The app writes a copy to a temporary file first, checks it, and only then replaces the old file. If a copy fails, the old file stays on the pen.
+
+WHICH PENS WORK
+Pen Loader works with pens that appear as a USB drive (mass storage) when you connect them, and that play files of the types above. Your phone needs Android 10 or newer and must support USB OTG. You need a suitable OTG cable or adapter. The app does not work with pens that do not appear as a USB drive, for example pens that you can only load by Bluetooth or with their own software. Test with one file first.
+
+PRIVACY
+- No account. No ads. No analytics. No tracking. No in-app purchases.
+- The app has only the INTERNET permission.
+- You choose the folder of the pen with the Android folder picker. The app can only reach this folder.
+- The app sends network requests only after you choose a catalog. The requests go only to the servers of that catalog. Those servers see your IP address and the User-Agent of the app.
+- Read the privacy policy: https://hterreb.github.io/pen-loader/privacy.html
+
+NOTES
+Pen Loader is an independent app. It is not made by a pen maker or a publisher, and it does not come with any audio files or catalog address. You are responsible for the files you copy. Use only files that you have the right to use. Copying a large file can take several minutes: keep the app open and the screen on.
+```
+
+## de-DE
+
+### App name (28 / 30 characters)
+
+```text
+Pen Loader: Hörstift Dateien
+```
+
+### Short description (61 / 80 characters)
+
+```text
+Audiodateien per USB-OTG vom Handy auf den Hörstift kopieren.
+```
+
+### Full description (2668 / 4000 characters)
+
+```text
+Pen Loader bringt Audiodateien auf einen Hörstift. Ein Hörstift ist ein sprechender Stift für Bücher. Er spielt die Dateien ab, wenn Sie ein Buch berühren.
+
+Verbinden Sie den Stift per USB-OTG-Kabel mit Ihrem Handy. Der Stift muss als USB-Laufwerk erscheinen. Pen Loader kopiert dann Dateien vom Handy auf den Stift, zeigt die Dateien auf dem Stift an, löscht Dateien, die Sie nicht mehr brauchen, und zeigt den freien Speicher.
+
+DAS KÖNNEN SIE TUN
+- Audiodateien vom Handy auf den Stift kopieren.
+- Alle Audiodateien auf dem Stift mit Dateigröße ansehen.
+- Dateien vom Stift löschen.
+- Den freien Speicher des Stifts vor dem Kopieren sehen.
+- Optional: die Adresse eines Online-Katalogs eingeben oder einen bekannten Katalog antippen. Dann den Katalog durchsuchen, Dateien herunterladen und auf den Stift übertragen.
+- Optional: prüfen, ob die Dateien auf dem Stift noch mit dem Katalog übereinstimmen und aktuell sind.
+
+DATEITYPEN
+Die App zeigt, kopiert und löscht diese Dateitypen: gme, kii, ouf, mp3, wav, ogg, bnl und ap4. Andere Dateien auf dem Stift ändert die App nicht.
+
+SICHER KOPIEREN
+Die App schreibt zuerst eine temporäre Kopie, prüft sie und ersetzt erst dann die alte Datei. Wenn ein Kopiervorgang fehlschlägt, bleibt die alte Datei auf dem Stift.
+
+WELCHE STIFTE FUNKTIONIEREN
+Pen Loader funktioniert mit Stiften, die beim Anschließen als USB-Laufwerk (Massenspeicher) erscheinen und Dateien der genannten Typen abspielen. Ihr Handy braucht Android 10 oder neuer und muss USB-OTG unterstützen. Sie brauchen ein passendes OTG-Kabel oder einen Adapter. Mit Stiften, die nicht als USB-Laufwerk erscheinen, funktioniert die App nicht, zum Beispiel mit Stiften, die sich nur per Bluetooth oder mit eigener Software laden lassen. Probieren Sie zuerst mit einer Datei.
+
+DATENSCHUTZ
+- Kein Konto. Keine Werbung. Keine Analyse. Kein Tracking. Keine In-App-Käufe.
+- Die App hat nur die Berechtigung INTERNET.
+- Sie wählen den Ordner des Stifts mit der Android-Ordnerauswahl. Die App erreicht nur diesen Ordner.
+- Die App sendet Netzwerkanfragen erst, nachdem Sie einen Katalog gewählt haben. Die Anfragen gehen nur an die Server dieses Katalogs. Diese Server sehen Ihre IP-Adresse und den User-Agent der App.
+- Datenschutzerklärung: https://hterreb.github.io/pen-loader/privacy.html
+
+HINWEISE
+Pen Loader ist eine unabhängige App. Sie stammt nicht von einem Stifthersteller oder Verlag und enthält weder Audiodateien noch eine Katalogadresse. Sie sind für die Dateien verantwortlich, die Sie kopieren. Nutzen Sie nur Dateien, für die Sie die Rechte haben. Das Kopieren einer großen Datei kann mehrere Minuten dauern: Lassen Sie die App offen und den Bildschirm an.
+```
