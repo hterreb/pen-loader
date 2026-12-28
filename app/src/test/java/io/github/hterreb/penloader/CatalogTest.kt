@@ -16,6 +16,7 @@ class CatalogTest {
     private fun entry(id: String, title: String) = CatalogEntry(id, title, articleNumbers(title), "Buecher", emptyList())
 
     @Test fun titleCleanup() {
+        assertEquals("Der Stift 00801/00036", cleanTitle("Example® Der Stift 00801/00036"))
         assertEquals("Mein großer Weltatlas 49287", cleanTitle("Example® Audiodatei Mein großer Weltatlas 49287"))
         assertEquals("Adventskalender Mandelmann 00562 und 00037", cleanTitle("Example® Audiodatei Adventskalender\u00a0Mandelmann 00562 und 00037"))
         assertEquals("Weihnachtsbäckerei 00738", cleanTitle("Example® Audioatei Weihnachtsbäckerei 00738"))

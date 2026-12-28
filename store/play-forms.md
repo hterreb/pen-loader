@@ -60,8 +60,8 @@ the app does not send.
 
 OWNER DECIDES (risk 2): the form must match the privacy policy. Both say the same now. Change both together.
 
-OWNER DECIDES (risk 3): the app is generic and the user can type any address. The listing says that the app includes no
-catalog and no audio file. The built-in list of known catalogs (`Catalogs.kt`, `KNOWN_CATALOGS`) needs a legal check before
+OWNER DECIDES (risk 3): the app is generic and the user can type any address. The listing says that the app contains no
+audio file and that the known catalogs are public pages of their publishers. The built-in list of known catalogs (`Catalogs.kt`, `KNOWN_CATALOGS`) needs a legal check before
 release (Play policy on intellectual property). This is outside the forms but can block the review.
 
 ## Sources (checked 2026-12-28)

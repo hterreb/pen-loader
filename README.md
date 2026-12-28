@@ -9,7 +9,7 @@
 ## Important note
 
 Pen Loader is an independent app. It is not made, approved or endorsed by a pen maker or a publisher.
-The app contains no audio file and no built-in catalog address that you must use. You choose the files and the catalog.
+The app contains no audio file. You choose the files and the catalog.
 Use only files that you have the right to use.
 
 ## What the app does

@@ -18,7 +18,7 @@ Pen Loader: Audio Pen Files
 Copy audio files from your phone to an audio pen over USB OTG.
 ```
 
-### Full description (2330 / 4000 characters)
+### Full description (2440 / 4000 characters)
 
 ```text
 Pen Loader puts audio files on an audio pen. An audio pen is a talking pen for books. The pen plays the files when you touch a book.
@@ -50,7 +50,7 @@ PRIVACY
 - Read the privacy policy: https://hterreb.github.io/pen-loader/privacy.html
 
 NOTES
-Pen Loader is an independent app. It is not made by a pen maker or a publisher, and it does not come with any audio files or catalog address. You are responsible for the files you copy. Use only files that you have the right to use. Copying a large file can take several minutes: keep the app open and the screen on.
+Pen Loader is an independent app. It is not made by, or affiliated with, any pen maker or publisher. The app contains no audio files. The known catalogs are public web pages of their publishers, and the files come from the servers of these publishers. You are responsible for the files you copy. Use only files that you have the right to use. Copying a large file can take several minutes: keep the app open and the screen on.
 ```
 
 ## de-DE
@@ -58,7 +58,7 @@ Pen Loader is an independent app. It is not made by a pen maker or a publisher, 
 ### App name (28 / 30 characters)
 
 ```text
-Pen Loader: Hörstift Dateien
+Pen Loader: Hörstift-Dateien
 ```
 
 ### Short description (61 / 80 characters)
@@ -67,7 +67,7 @@ Pen Loader: Hörstift Dateien
 Audiodateien per USB-OTG vom Handy auf den Hörstift kopieren.
 ```
 
-### Full description (2668 / 4000 characters)
+### Full description (2793 / 4000 characters)
 
 ```text
 Pen Loader bringt Audiodateien auf einen Hörstift. Ein Hörstift ist ein sprechender Stift für Bücher. Er spielt die Dateien ab, wenn Sie ein Buch berühren.
@@ -99,5 +99,5 @@ DATENSCHUTZ
 - Datenschutzerklärung: https://hterreb.github.io/pen-loader/privacy.html
 
 HINWEISE
-Pen Loader ist eine unabhängige App. Sie stammt nicht von einem Stifthersteller oder Verlag und enthält weder Audiodateien noch eine Katalogadresse. Sie sind für die Dateien verantwortlich, die Sie kopieren. Nutzen Sie nur Dateien, für die Sie die Rechte haben. Das Kopieren einer großen Datei kann mehrere Minuten dauern: Lassen Sie die App offen und den Bildschirm an.
+Pen Loader ist eine unabhängige App. Sie stammt nicht von einem Stifthersteller oder Verlag und ist mit keinem verbunden. Die App enthält keine Audiodateien. Die bekannten Kataloge sind öffentliche Webseiten der jeweiligen Verlage, und die Dateien kommen von deren Servern. Sie sind für die Dateien verantwortlich, die Sie kopieren. Nutzen Sie nur Dateien, für die Sie die Rechte haben. Das Kopieren einer großen Datei kann mehrere Minuten dauern: Lassen Sie die App offen und den Bildschirm an.
 ```

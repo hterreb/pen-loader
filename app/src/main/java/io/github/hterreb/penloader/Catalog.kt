@@ -211,7 +211,7 @@ class Catalog(
         }
         return list.map {
             val title = it.getString("title")
-            Node(it.getString("@id"), title, it.optString("@subpages") == "true", category ?: title)
+            Node(it.getString("@id"), title, it.optString("@subpages") == "true", category ?: cleanTitle(title))
         }
     }
 }
@@ -222,8 +222,8 @@ private fun tidy(s: String) = s.replace('\u00a0', ' ').replace(Regex("\\s+"), " 
 
 private fun https(url: String) = if (url.startsWith("http://", ignoreCase = true)) "https://" + url.substring(7) else url
 
-internal fun cleanTitle(raw: String): String =
-    tidy(raw).replace(PREFIX, "")
+/** Drops the "<word> Audio... " prefix and each word with a trademark sign: the title needs only the book. */
+internal fun cleanTitle(raw: String): String = tidy(tidy(raw).replace(PREFIX, "").replace(Regex("""\S+[®™]"""), ""))
 
 internal fun articleNumbers(title: String): List<String> = FIVE_DIGITS.findAll(title).map { it.value }.distinct().toList()
 
