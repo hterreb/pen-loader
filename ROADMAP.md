@@ -22,6 +22,7 @@
 | T11 | Catalog by address: the user types an address or taps a known catalog | `Catalog.kt`, `Catalogs.kt`, `Http.kt`, their tests | T9 | in progress |
 | T12 | Generic app: copy files from the phone, more file types, catalog screen, privacy link, app ID `page.chaser.penloader` | `MainActivity.kt`, `Pen.kt`, `Updates.kt`, `Gme.kt`, their tests, manifest, `app/build.gradle.kts` | T9 | in progress |
 | T13 | Store material: listing text (English, German), icon, feature graphic, screenshots, privacy policy page | `store/`, `docs/`, `README.md`, `SPEC.md` | T9 | in progress |
+| T15 | Web search (DuckDuckGo WebView), polite catalog loader (HTML pages only, lazy sub-page reads, 5 s gap), probe, 404 retry | `Catalog.kt`, `Search.kt`, `Updates.kt`, `MainActivity.kt`, docs, tests | T12 | done (branch t15) |
 | T14 | Publish on Google Play: developer account "Chaser Studios Lutz Berreth" (organization, D-U-N-S) | Play Console | T10 to T13 | waiting |
 
 T0 to T5 run in parallel. Each task has its own git worktree and branch. The operator merges into `main`.
@@ -32,7 +33,7 @@ T0 to T5 run in parallel. Each task has its own git worktree and branch. The ope
 2. Use only Compose and the Android/Java standard library. Tests can use JUnit 4 and `org.json:json`.
 3. The UI text is English, as in the spec.
 4. Do not use the brand name of a pen or a publisher in the code, the docs, the store listing, the app name, the icon or the User-Agent.
-   One exception: the list of known catalogs in `Catalogs.kt` names the publisher of each catalog, so that the user can choose.
+   No exception: the app has no list of catalogs. The user finds a catalog with the web search.
 5. A task is done when the project compiles, its tests pass and its commit is on its branch.
 
 ## Test status (2026-12-27)

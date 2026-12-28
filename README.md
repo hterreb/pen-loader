@@ -16,18 +16,20 @@ Use only files that you have the right to use.
 
 - Copies audio files from the phone to the pen. File types: gme, kii, ouf, mp3, wav, ogg, bnl, ap4.
 - Lists the audio files on the pen, deletes a file from the pen and shows the free space.
-- Optional: you type the address of an online catalog, or tap a known catalog. Then the app searches the catalog by title
-  or article number, downloads a file and copies it to the pen.
+- Optional: you type the address of a web page with audio files, or you start a web search and tap a result. Then the app searches
+  the page by title or article number, downloads a file and copies it to the pen. The app has no list of catalogs.
 - Optional: checks the files on the pen against the catalog. Status: up to date, update available, not in catalog,
-  name/ID mismatch or several matches. Updates one file or all files.
+  not found yet (the app has not read all catalog pages), name/ID mismatch or several matches. Updates one file or all files.
 - Matches a pen file to the catalog by file name. If the name does not match, it uses the product ID in the file header (gme files).
 
 A copy never damages the old file. The app writes a `.tmp` file first, checks its size, and only then replaces the old file.
 The app does not change any item on the pen that is not a file of the types above.
 
 Privacy: no account, no ads, no analytics, no tracking, no in-app purchases. The only permission is `INTERNET`.
-The app makes network requests only after you chose a catalog. They go only to the servers of that catalog.
-Those servers see your IP address and the User-Agent. The privacy policy is in `docs/privacy.html`.
+The app makes network requests only after you act. The web search starts only when you tap "Search the web". It sends the search text
+and your IP address to DuckDuckGo. After you chose a catalog, the requests go only to the servers of that catalog.
+Those servers see your IP address and the User-Agent. The app is polite to the catalog server: it reads normal HTML pages only,
+one page at a time, with at least 5 seconds between two page requests. The privacy policy is in `docs/privacy.html`.
 
 ## Which pens work
 
@@ -102,8 +104,9 @@ All code is in `app/src/main/java/io/github/hterreb/penloader/`.
 | File | Content |
 |---|---|
 | `MainActivity.kt` | Compose UI (pen screen, search screen) and the view model. It runs one operation at a time. |
-| `Catalog.kt` | Catalog crawl, JSON cache, search, title and file name cleanup. |
-| `Catalogs.kt` | The list of known catalogs, the file types, the check of a typed address. |
+| `Catalog.kt` | Reads the catalog page and its sub-pages, JSON cache, search, title and file name cleanup. |
+| `Catalogs.kt` | The file types, the check of a typed address. |
+| `Search.kt` | Web search address, and the rule for a tap on a search result. |
 | `Gme.kt` | Parser for the first 128 bytes of a gme file (product ID, date). |
 | `Http.kt` | HTTP with `HttpURLConnection`: text, range request, verified download. |
 | `Pen.kt` | Access to the pen with the Storage Access Framework: list, copy, delete, clean up `.tmp` files, free space. |
@@ -113,7 +116,9 @@ Tests are in `app/src/test/java/io/github/hterreb/penloader/`.
 
 ## Known limits
 
-- A catalog can change its pages or its API at any time. If a refresh finds no entries, or fewer than half of the old entries, the app keeps the old catalog and shows an error.
+- A catalog can change its pages at any time. If a refresh finds no entries, or fewer than half of the old entries, the app keeps the old catalog and shows an error.
+- The app reads one catalog page at a time, 5 seconds apart. A catalog with 275 pages needs about 25 minutes of foreground time to read them all. The Search tab shows the progress. The app does not read `robots.txt`.
+- If DuckDuckGo shows a bot check, the web search does not work. The app does not try to get around it. Type the address instead.
 - The app supports only the catalog types that `Catalog.kt` can read. An address that it cannot read gives an error.
 - One pen at a time. No background updates.
 - A copy of a large file can take minutes. The app has no foreground service. Keep the app open and the screen on while it copies. If Android stops the app, the old file stays and the app removes the `.tmp` file at the next connect.

@@ -18,7 +18,7 @@ Pen Loader: Audio Pen Files
 Copy audio files from your phone to an audio pen over USB OTG.
 ```
 
-### Full description (2440 / 4000 characters)
+### Full description (2555 / 4000 characters)
 
 ```text
 Pen Loader puts audio files on an audio pen. An audio pen is a talking pen for books. The pen plays the files when you touch a book.
@@ -30,7 +30,7 @@ WHAT YOU CAN DO
 - See all audio files on the pen, with file size.
 - Delete files from the pen.
 - See the free space on the pen before you copy.
-- Optional: type the address of an online catalog, or tap a known catalog. Then search the catalog, download files and send them to the pen.
+- Optional: type the address of a web page with audio files, or search the web and tap a result. Then search the page, download files and send them to the pen.
 - Optional: check if the files on the pen are up to date with the catalog.
 
 FILE TYPES
@@ -46,11 +46,11 @@ PRIVACY
 - No account. No ads. No analytics. No tracking. No in-app purchases.
 - The app has only the INTERNET permission.
 - You choose the folder of the pen with the Android folder picker. The app can only reach this folder.
-- The app sends network requests only after you choose a catalog. The requests go only to the servers of that catalog. Those servers see your IP address and the User-Agent of the app.
+- The app sends network requests only after you act. If you tap "Search the web", your search text and IP address go to DuckDuckGo. After you choose a catalog, the requests go only to the servers of that catalog. These servers see your IP address and the User-Agent of the app.
 - Read the privacy policy: https://hterreb.github.io/pen-loader/privacy.html
 
 NOTES
-Pen Loader is an independent app. It is not made by, or affiliated with, any pen maker or publisher. The app contains no audio files. The known catalogs are public web pages of their publishers, and the files come from the servers of these publishers. You are responsible for the files you copy. Use only files that you have the right to use. Copying a large file can take several minutes: keep the app open and the screen on.
+Pen Loader is an independent app. It is not made by, or affiliated with, any pen maker or publisher. The app contains no audio files. The app has no list of catalogs. The catalog is a public web page that you choose, and the files come from its servers. You are responsible for the files you copy. Use only files that you have the right to use. Copying a large file can take several minutes: keep the app open and the screen on.
 ```
 
 ## de-DE
@@ -67,7 +67,7 @@ Pen Loader: Hörstift-Dateien
 Audiodateien per USB-OTG vom Handy auf den Hörstift kopieren.
 ```
 
-### Full description (2793 / 4000 characters)
+### Full description (2957 / 4000 characters)
 
 ```text
 Pen Loader bringt Audiodateien auf einen Hörstift. Ein Hörstift ist ein sprechender Stift für Bücher. Er spielt die Dateien ab, wenn Sie ein Buch berühren.
@@ -79,7 +79,7 @@ DAS KÖNNEN SIE TUN
 - Alle Audiodateien auf dem Stift mit Dateigröße ansehen.
 - Dateien vom Stift löschen.
 - Den freien Speicher des Stifts vor dem Kopieren sehen.
-- Optional: die Adresse eines Online-Katalogs eingeben oder einen bekannten Katalog antippen. Dann den Katalog durchsuchen, Dateien herunterladen und auf den Stift übertragen.
+- Optional: die Adresse einer Webseite mit Audiodateien eingeben oder im Web suchen und ein Ergebnis antippen. Dann die Seite durchsuchen, Dateien herunterladen und auf den Stift übertragen.
 - Optional: prüfen, ob die Dateien auf dem Stift noch mit dem Katalog übereinstimmen und aktuell sind.
 
 DATEITYPEN
@@ -95,9 +95,9 @@ DATENSCHUTZ
 - Kein Konto. Keine Werbung. Keine Analyse. Kein Tracking. Keine In-App-Käufe.
 - Die App hat nur die Berechtigung INTERNET.
 - Sie wählen den Ordner des Stifts mit der Android-Ordnerauswahl. Die App erreicht nur diesen Ordner.
-- Die App sendet Netzwerkanfragen erst, nachdem Sie einen Katalog gewählt haben. Die Anfragen gehen nur an die Server dieses Katalogs. Diese Server sehen Ihre IP-Adresse und den User-Agent der App.
+- Die App sendet Netzwerkanfragen erst, nachdem Sie etwas ausgelöst haben. Wenn Sie „Search the web“ antippen, gehen Ihr Suchtext und Ihre IP-Adresse an DuckDuckGo. Nachdem Sie einen Katalog gewählt haben, gehen die Anfragen nur an die Server dieses Katalogs. Diese Server sehen Ihre IP-Adresse und den User-Agent der App.
 - Datenschutzerklärung: https://hterreb.github.io/pen-loader/privacy.html
 
 HINWEISE
-Pen Loader ist eine unabhängige App. Sie stammt nicht von einem Stifthersteller oder Verlag und ist mit keinem verbunden. Die App enthält keine Audiodateien. Die bekannten Kataloge sind öffentliche Webseiten der jeweiligen Verlage, und die Dateien kommen von deren Servern. Sie sind für die Dateien verantwortlich, die Sie kopieren. Nutzen Sie nur Dateien, für die Sie die Rechte haben. Das Kopieren einer großen Datei kann mehrere Minuten dauern: Lassen Sie die App offen und den Bildschirm an.
+Pen Loader ist eine unabhängige App. Sie stammt nicht von einem Stifthersteller oder Verlag und ist mit keinem verbunden. Die App enthält keine Audiodateien. Die App hat keine Liste von Katalogen. Der Katalog ist eine öffentliche Webseite, die Sie wählen, und die Dateien kommen von deren Servern. Sie sind für die Dateien verantwortlich, die Sie kopieren. Nutzen Sie nur Dateien, für die Sie die Rechte haben. Das Kopieren einer großen Datei kann mehrere Minuten dauern: Lassen Sie die App offen und den Bildschirm an.
 ```
