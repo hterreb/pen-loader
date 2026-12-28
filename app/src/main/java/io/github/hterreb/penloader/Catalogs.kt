@@ -15,4 +15,17 @@ fun isPenFile(name: String): Boolean =
     !name.startsWith(".") && name.substringAfterLast('.', "").lowercase(Locale.ROOT) in PEN_EXTENSIONS
 
 /** The https address for user input such as "example.org/audio", or null when it is not a usable address. */
-fun normalizeAddress(input: String): String? = TODO("T11")
+fun normalizeAddress(input: String): String? {
+    val s = input.trim()
+    val rest = when {
+        s.startsWith("http://", ignoreCase = true) -> s.substring(7)
+        s.startsWith("https://", ignoreCase = true) -> s.substring(8)
+        // "example.org:8080" has a colon, but no scheme.
+        Regex("^[A-Za-z][A-Za-z0-9+.-]*:(?!\\d)").containsMatchIn(s) -> return null
+        else -> s
+    }
+    if (rest.any { it.isWhitespace() }) return null
+    val host = rest.substringBefore('/').substringBefore('?').substringBefore('#').substringBefore(':')
+    if (!Regex("[\\p{L}\\p{N}-]+(\\.[\\p{L}\\p{N}-]+)+").matches(host)) return null
+    return "https://$rest"
+}

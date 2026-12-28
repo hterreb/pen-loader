@@ -49,14 +49,16 @@ class HttpTest {
                 "/badmagic" -> ex.reply(200, ByteArray(5000) { 7 })
                 "/chunked" -> { ex.sendResponseHeaders(200, 0); ex.responseBody.use { it.write(gme) } }
                 "/redirect" -> ex.reply(302, ByteArray(0), "Location" to "/good")
-                "/range" -> {
+                "/range.gme" -> {
                     val r = ex.requestHeaders.getFirst("Range")
                     if (r == "bytes=0-127") ex.reply(206, gme.copyOf(128), "Content-Range" to "bytes 0-127/5000")
                     else ex.reply(400, ByteArray(0))
                 }
                 "/range-bad" -> ex.reply(206, gme.copyOf(128), "Content-Range" to "bytes 0-127/*")
-                "/range-ignored" -> ex.reply(200, gme) // server answers 200 with the full body
-                "/range-nomagic" -> ex.reply(206, ByteArray(128), "Content-Range" to "bytes 0-127/42")
+                "/range-ignored.gme" -> ex.reply(200, gme) // server answers 200 with the full body
+                "/range-nomagic.gme" -> ex.reply(206, ByteArray(128), "Content-Range" to "bytes 0-127/42")
+                "/a.mp3" -> ex.reply(200, ByteArray(3000) { 7 }) // no GME magic, Range ignored
+                "/r.MP3" -> ex.reply(206, ByteArray(128), "Content-Range" to "bytes 0-127/9000")
                 else -> ex.reply(404, ByteArray(0))
             }
         }
@@ -134,13 +136,13 @@ class HttpTest {
     }
 
     @Test fun fetchRemoteGmeRange() {
-        val r = fetchRemoteGme("$base/range")
+        val r = fetchRemoteGme("$base/range.gme")
         assertEquals(GmeHeader(45, "20191018"), r.header)
         assertEquals(5000L, r.size)
     }
 
     @Test fun fetchRemoteGmeServerIgnoresRange() {
-        val r = fetchRemoteGme("$base/range-ignored")
+        val r = fetchRemoteGme("$base/range-ignored.gme")
         assertEquals(5000L, r.size)
         assertEquals(45L, r.header!!.productId)
     }
@@ -150,12 +152,31 @@ class HttpTest {
     }
 
     @Test fun fetchRemoteGmeNoMagicGivesNullHeader() {
-        val r = fetchRemoteGme("$base/range-nomagic")
+        val r = fetchRemoteGme("$base/range-nomagic.gme")
         assertNull(r.header)
         assertEquals(42L, r.size)
     }
 
     @Test fun fetchRemoteGme404Throws() {
         try { fetchRemoteGme("$base/nope"); fail() } catch (_: IOException) {}
+    }
+
+    @Test fun fetchRemoteGmeOtherFileTypeHasNoHeader() {
+        val ignored = fetchRemoteGme("$base/a.mp3?v=1")
+        assertNull(ignored.header)
+        assertEquals(3000L, ignored.size)
+        val ranged = fetchRemoteGme("$base/r.MP3")
+        assertNull(ranged.header)
+        assertEquals(9000L, ranged.size)
+    }
+
+    @Test fun downloadOtherFileTypeSkipsMagicCheck() {
+        val f = downloadGme("$base/a.mp3", tmp.root, "a.mp3") { _, _ -> }
+        assertEquals(3000L, f.length())
+        assertEquals(1, parts().size)
+    }
+
+    @Test fun statusErrorsCarryTheCode() {
+        try { httpGetText("$base/nope"); fail() } catch (e: HttpStatusException) { assertEquals(404, e.code) }
     }
 }
