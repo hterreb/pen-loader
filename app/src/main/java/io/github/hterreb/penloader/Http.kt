@@ -1,5 +1,6 @@
 package io.github.hterreb.penloader
 
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -12,11 +13,15 @@ data class RemoteGme(val header: GmeHeader?, val size: Long)
 /** An HTTP answer other than the expected one. [code] lets callers tell "not found" from a network failure. */
 class HttpStatusException(val code: Int, url: String) : IOException("HTTP $code for $url")
 
+/** The answer is not a web page: another content type, or too large for one. */
+class NotAPageException(url: String) : IOException("Not a web page: $url")
+
 // All functions block. Call them on Dispatchers.IO. All throw IOException on failure.
 
 private const val USER_AGENT = "PenLoader/1.2"
 private const val TIMEOUT_MS = 30_000
 private const val MAX_REDIRECTS = 5
+private const val MAX_PAGE_BYTES = 4 * 1024 * 1024 // a link can lead to a huge file, which must not fill the memory
 
 /** Portal URLs can hold raw spaces or non-ASCII characters. Escape those, keep existing %xx. */
 private fun escapeUrl(url: String): String {
@@ -52,7 +57,7 @@ private fun open(url: String, headers: Map<String, String>): HttpURLConnection {
 }
 
 /** One retry for IOException. Used for GETs only. */
-private fun <T> withRetry(block: () -> T): T = try { block() } catch (e: IOException) { block() }
+private fun <T> withRetry(block: () -> T): T = try { block() } catch (e: NotAPageException) { throw e } catch (e: IOException) { block() }
 
 private fun readUpTo(input: InputStream, max: Int): ByteArray {
     val buf = ByteArray(max)
@@ -65,14 +70,28 @@ private fun readUpTo(input: InputStream, max: Int): ByteArray {
     return buf.copyOf(n)
 }
 
-/** GET as UTF-8 text. Neutral User-Agent, 30 s timeouts, one retry. */
+/** GET of a web page as UTF-8 text, at most [MAX_PAGE_BYTES]. Neutral User-Agent, 30 s timeouts, one retry. */
 fun httpGetText(url: String): String = withRetry {
     val c = open(url, mapOf("Accept-Encoding" to "identity"))
     try {
         if (c.responseCode != 200) throw HttpStatusException(c.responseCode, url)
-        c.inputStream.use { String(it.readBytes(), Charsets.UTF_8) }
+        val type = c.contentType
+        if (type != null && !type.startsWith("text/", ignoreCase = true) && !type.startsWith("application/xhtml", ignoreCase = true)) throw NotAPageException(url)
+        c.inputStream.use { readPage(it, url) }
     } finally {
         c.disconnect()
+    }
+}
+
+/** Reads [input] as UTF-8. Throws when it holds more than [max] bytes. */
+internal fun readPage(input: InputStream, url: String, max: Int = MAX_PAGE_BYTES): String {
+    val out = ByteArrayOutputStream()
+    val buf = ByteArray(64 * 1024)
+    while (true) {
+        val n = input.read(buf)
+        if (n < 0) return String(out.toByteArray(), Charsets.UTF_8)
+        out.write(buf, 0, n)
+        if (out.size() > max) throw NotAPageException(url)
     }
 }
 

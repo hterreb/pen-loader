@@ -15,6 +15,7 @@ enum class Status(val label: String) {
     NOT_IN_CATALOG("Not in catalog"),
     NOT_FOUND_YET("Not found yet"),
     NAME_ID_MISMATCH("Name/ID mismatch"),
+    OTHER_SIZE("Same name, other size"),
     SEVERAL_MATCHES("Several matches"),
 }
 
@@ -50,7 +51,11 @@ fun matchPenFile(file: PenFile, catalog: List<CatalogEntry>): Match {
     return if (byId.isEmpty()) Match.NotInCatalog else pick(byId, date)
 }
 
-/** SPEC section 7, step 3. A live product ID that differs from the pen file gives NAME_ID_MISMATCH. */
+/**
+ * SPEC section 7, step 3. A live product ID that differs from the pen file gives NAME_ID_MISMATCH.
+ * Only a .gme file has an ID. For another type the same name can be a different recording of the user, so a different
+ * size is never an update.
+ */
 fun decideStatus(local: PenFile, remote: RemoteGme): Status {
     val lh = local.header
     val rh = remote.header
@@ -59,7 +64,7 @@ fun decideStatus(local: PenFile, remote: RemoteGme): Status {
     val rd = rh?.date
     return when {
         ld != null && rd != null && rd > ld -> Status.UPDATE_AVAILABLE
-        (ld == null || rd == null || rd == ld) && remote.size != local.size -> Status.UPDATE_AVAILABLE
+        (ld == null || rd == null || rd == ld) && remote.size != local.size -> if (isGmeName(local.name)) Status.UPDATE_AVAILABLE else Status.OTHER_SIZE
         else -> Status.UP_TO_DATE
     }
 }

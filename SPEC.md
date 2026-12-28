@@ -139,7 +139,8 @@ The app is polite to the catalog server: normal HTML pages only, one request at 
 | Condition | Status |
 |---|---|
 | Remote date > local date | Update available |
-| Dates are equal or cannot be read, and the sizes are different | Update available |
+| `.gme`: dates are equal or cannot be read, and the sizes are different | Update available |
+| Other file type: the sizes are different | Same name, other size. No update is offered: without a product ID, the file on the pen can be a different recording of the user |
 | All other cases | Up to date |
 | F does not match a catalog file, and all entries are resolved | Not in catalog |
 | F does not match, and entries are not resolved yet | Probe (below). Then Found, or "Not found yet" |

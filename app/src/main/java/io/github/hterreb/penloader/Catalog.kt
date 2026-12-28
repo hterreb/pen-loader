@@ -87,12 +87,13 @@ class Catalog(
 
     /**
      * Blocks. Reads the sub-page of [entry] (one request), reads size and header of each file, and stores the result.
-     * An entry without files is stored as empty. Any failure throws and leaves the entry unresolved.
+     * An entry without files is stored as empty, also when its link is dead or is not a web page: a later try would
+     * give the same answer. Any other failure throws and leaves the entry unresolved.
      * [flush] false is for the background fill: the file is written only every [SAVE_EVERY] pages.
      */
     fun resolve(entry: CatalogEntry, flush: Boolean = true): CatalogEntry {
         val urls = if (isPenFile(filenameFromUrl(entry.pageId))) listOf(entry.pageId)
-        else anchors(entry.pageId, getText(entry.pageId)).map { it.first }.filter { isPenFile(filenameFromUrl(it)) }.distinct()
+        else anchors(entry.pageId, pageText(entry.pageId)).map { it.first }.filter { isPenFile(filenameFromUrl(it)) }.distinct()
         val files = urls.mapNotNull { u ->
             try {
                 fetchGme(u).let { CatalogFile(u, filenameFromUrl(u), it.header?.productId, it.header?.date, it.size) }
@@ -110,6 +111,14 @@ class Catalog(
             }
         }
         return done
+    }
+
+    private fun pageText(url: String): String = try {
+        getText(url)
+    } catch (e: NotAPageException) {
+        ""
+    } catch (e: HttpStatusException) {
+        if (e.code == 404) "" else throw e
     }
 
     /** Writes the newest state to the file when it is behind. */
@@ -217,8 +226,8 @@ private fun unescapeHtml(s: String): String =
             v == "apos" -> "'"
             v == "lt" -> "<"
             v == "gt" -> ">"
-            v.startsWith("#x") -> v.substring(2).toInt(16).toChar().toString()
-            v.startsWith("#") -> v.substring(1).toInt().toChar().toString()
+            v.startsWith("#") -> (if (v[1] == 'x') v.substring(2).toIntOrNull(16) else v.substring(1).toIntOrNull())
+                ?.takeIf(Character::isValidCodePoint)?.let { cp -> String(Character.toChars(cp)) } ?: it.value
             else -> NAMED[v] ?: it.value
         }
     }

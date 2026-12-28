@@ -14,6 +14,7 @@ import android.provider.OpenableColumns
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -78,6 +79,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -305,7 +307,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun startFillIfForeground() {
-        if (foreground && fillJob?.isActive != true) fillJob = viewModelScope.launch { fill() }
+        if (!foreground || fillJob?.isActive == true) return
+        val old = fillJob // cancelled, but it can still wait for a network answer
+        fillJob = viewModelScope.launch { old?.join(); fill() }
     }
 
     /**
@@ -530,7 +534,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** The catalog match of a pen file: from the catalog, or from the probe of the last update check. */
     private fun foundFor(name: String) = matches[name] as? Match.Found ?: checks[name]?.found
 
+    /** Adding never replaces a file on the pen. An update or a delete is a separate choice of the user. */
+    private fun refuseSameName(name: String) {
+        penFiles.firstOrNull { filenameKey(it.name) == filenameKey(name) }?.let {
+            throw IOException("${it.name} is already on the pen. To replace it, delete it first.")
+        }
+    }
+
     fun add(entry: CatalogEntry, file: CatalogFile) = launchOp("Adding ${file.filename}", cancellable = true, reload = true) {
+        refuseSameName(file.filename)
         withContext(Dispatchers.IO) { transfer(entry, file, file.filename) }
         catalogEntries = catalog.load()
         message = "Added ${file.filename}"
@@ -543,7 +555,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         recompute()
         when (r.files.size) {
             0 -> message = "No audio files on this page"
-            1 -> { withContext(Dispatchers.IO) { transfer(r, r.files[0], r.files[0].filename) }; message = "Added ${r.files[0].filename}" }
+            1 -> {
+                refuseSameName(r.files[0].filename)
+                withContext(Dispatchers.IO) { transfer(r, r.files[0], r.files[0].filename) }
+                message = "Added ${r.files[0].filename}"
+            }
             else -> message = "This page has ${r.files.size} files. Choose one."
         }
     }
@@ -846,7 +862,7 @@ fun CatalogChooser(vm: MainViewModel) {
         }
         if (typed != null) item(key = "typed") { CatalogRow("Use $typed", null, free) { vm.refreshCatalog(typed) } }
         else item(key = "web") {
-            val q = text.ifBlank { defaultSearchText(java.util.Locale.getDefault().language == "de") }
+            val q = text.ifBlank { defaultSearchText(LocalConfiguration.current.locales[0].language == "de") }
             Column(Modifier.padding(horizontal = 12.dp)) {
                 Button(onClick = { searching = q }, enabled = free, modifier = Modifier.heightIn(min = 48.dp)) { Text("Search the web") }
                 Text("The search text and your IP address go to the search engine.", style = MaterialTheme.typography.bodySmall)
@@ -858,16 +874,25 @@ fun CatalogChooser(vm: MainViewModel) {
     }
 }
 
+private fun clearWebData(web: WebView?) {
+    web?.run { clearCache(true); clearHistory(); clearFormData() }
+    CookieManager.getInstance().removeAllCookies(null)
+    WebStorage.getInstance().deleteAllData()
+}
+
 /**
  * The result page of the search engine in a WebView. A tap on a result does not open the page: [searchNavigation]
  * takes its address and [onPick] loads it as the catalog. No JavaScript (the result page works without it), no file or
- * content access, no JavaScript interface, no location, no third-party cookies. Cookies and cache go when it closes.
+ * content access, no JavaScript interface, no location, no third-party cookies. Cookies and cache go when it closes,
+ * and when it opens, in case Android stopped the app before the last close.
  */
 @Composable
 fun WebSearch(url: String, onPick: (String) -> Unit, onClose: () -> Unit) {
     var failed by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     val pick by rememberUpdatedState(onPick)
+    val close by rememberUpdatedState(onClose)
+    var gone by remember { mutableStateOf(false) } // the web process died: only destroy() is allowed
     val web = remember {
         WebView(ctx).apply {
             settings.javaScriptEnabled = false
@@ -888,20 +913,21 @@ fun WebSearch(url: String, onPick: (String) -> Unit, onClose: () -> Unit) {
                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                     if (request.isForMainFrame) failed = true
                 }
+                // Without this, Android stops the whole app when the web process dies.
+                override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean { gone = true; close(); return true }
                 override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
                     if (request.isForMainFrame && response.statusCode >= 400) failed = true
                 }
             }
+            clearWebData(this)
             loadUrl(url)
         }
     }
     DisposableEffect(web) {
         onDispose {
-            web.stopLoading()
+            if (!gone) web.stopLoading()
             (web.parent as? ViewGroup)?.removeView(web)
-            web.clearCache(true); web.clearHistory(); web.clearFormData()
-            CookieManager.getInstance().removeAllCookies(null)
-            WebStorage.getInstance().deleteAllData()
+            clearWebData(if (gone) null else web)
             web.destroy()
         }
     }

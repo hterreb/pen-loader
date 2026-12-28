@@ -8,8 +8,8 @@
 
 - Manifest: one permission, `INTERNET`. No `MANAGE_EXTERNAL_STORAGE`, no other permission. `allowBackup="false"`.
 - Folder access: Android folder picker (`ACTION_OPEN_DOCUMENT_TREE`). The app keeps the folder permission.
-- Network: requests only after the user acted. (a) The user taps "Search the web": a WebView loads the result page of DuckDuckGo. The search text
-  and the IP address go to DuckDuckGo. (b) After the user chose a catalog: HTML page requests (one at a time, 5 seconds apart),
+- Network: no request before the user starts a web search or chooses a catalog. (a) The user taps "Search the web": a WebView loads the result page of DuckDuckGo. The search text
+  and the IP address go to DuckDuckGo. (b) After the user chose a catalog: HTML page requests (in the background one at a time, 5 seconds apart, only while the app is open),
   file header requests and downloads, only to the servers of that catalog. Header sent: a neutral `User-Agent` (`Http.kt`).
   The app has no list of catalogs and no catalog address.
 - On the phone: catalog cache (`filesDir/catalog.json`), temporary `.part` files in `cacheDir`, the folder permission in
@@ -31,7 +31,7 @@
 | 9 | Financial features | "My app doesn't provide any financial features" | No payments, no purchases. Every app must submit this form. |
 | 10 | Health | "My app does not have any health features" | No health data. Every app must submit this form. |
 | 11 | Category and tags | Type: App. Category: Tools. Tags: choose from the list the tags for file management, audio and utilities | The app copies, lists and deletes files. OWNER DECIDES: "Music & Audio" is also possible, but Google may then expect a player. The app does not play audio. |
-| 12 | Contact details | Email: the support address (the same as `CONTACT_EMAIL` in the privacy policy). Website: `https://hterreb.github.io/pen-loader/`. Phone: optional | The email is public on the listing. OWNER DECIDES: the address, and if you give a phone number. |
+| 12 | Contact details | Email: the support address (the same as in the privacy policy). Website: `https://hterreb.github.io/pen-loader/`. Phone: optional | The email is public on the listing. OWNER DECIDES: the address, and if you give a phone number. |
 | 13 | Permissions declaration | Not needed | `INTERNET` is a normal permission. |
 | 14 | Advertising ID | "No" | No ad SDK, no use of the advertising ID. |
 | 15 | App ID | `page.chaser.penloader` | The owner decided this. It cannot change after the first upload. Check that `app/build.gradle.kts` uses the same ID. |
@@ -40,26 +40,25 @@
 
 Proposed answers:
 
-1. Does your app collect or share any of the required user data types? **Proposal: No.**
-2. Account creation: **The app does not allow account creation.**
-3. Data deletion and encryption questions: not asked when you answer "No" to question 1.
+1. Does your app collect or share any of the required user data types? **Proposal: Yes.**
+2. Is all of the user data encrypted in transit? **Yes.** The app uses only https.
+3. Account creation: **The app does not allow account creation.**
+4. Can users request that their data is deleted? **No.** The developer has no data.
+5. Data type: **App activity > In-app search history.** Collected: yes. Shared: no. Processed ephemerally: no.
+   Users can choose: yes, because the user can type the address of a catalog instead. Purpose: App functionality.
+6. All other data types: not collected, not shared.
 
 Reasons:
 
-- Google defines "collect" as sending data off the device. The app sends off the device only (a) the search text and the IP address
-  to DuckDuckGo, when the user taps "Search the web", and (b) the HTTP requests to the catalog server that the user chose. These carry the IP address
-  (unavoidable for any network request) and the `User-Agent`. The app has no server of its own. The developer receives nothing.
-- Google says that the developer must disclose IP addresses by how the app uses them. It names IP-based location as a case
-  to declare. Pen Loader does not use the IP address for location or for any other purpose.
-- Google exempts transfers that a user starts and expects. A web search, a catalog page load or a download that the user starts is such a transfer.
-- Data held only in memory, no longer than the request needs, can count as ephemeral. The app does not log requests.
+- Google defines "collect" as sending data off the device. If the user taps "Search the web", the app sends the search text to DuckDuckGo.
+- Google does not count a transfer as "shared" when the user starts it and expects it. The button and the note below it say where the text goes.
+- The app does not know how long DuckDuckGo keeps the text. So "ephemeral" cannot be claimed.
+- Google says that the developer must disclose IP addresses by how the app uses them, for example for a location. Pen Loader does not use
+  the IP address. Each server sees it, as for any network request, and the privacy policy says so.
 - The catalog cache, the folder permission and the temporary files stay on the phone. This is not "collection".
 
-OWNER DECIDES (risk 1): the answer "No data collected or shared" relies on the reading that the request to a server that the
-user chose, and the search text that the user types and sends to a search engine, are not collection by the developer.
-The search text is new in this version: check it with extra care. Google's pages do not state this case word for word. A cautious owner can
-instead declare nothing but explain it in the privacy policy (done in `docs/privacy.html`). Do not declare data types that
-the app does not send.
+OWNER DECIDES (risk 1): Google exempts "a webview in which users are navigating the open web". With this reading, the answer to question 1 could
+be "No". The proposal is the cautious answer: a declaration that is too wide costs one line in the listing, a missing one can block the app.
 
 OWNER DECIDES (risk 2): the form must match the privacy policy. Both say the same now. Change both together.
 
@@ -82,5 +81,5 @@ Pen Loader is not one. The help page for it was not opened.
 ## Not verified
 
 - The live Play Console forms were not opened. Form wording and the options of the IARC questionnaire can differ.
-- Google's pages do not state word for word how an IP address that a user-chosen server sees is treated. Answer 1 of the
-  data safety form is a reading of the definitions, not a quote.
+- Google's pages do not state word for word how an IP address that a user-chosen server sees is treated. The answers in the
+  data safety form are a reading of the definitions, not a quote.

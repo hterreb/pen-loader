@@ -26,10 +26,11 @@ A copy never damages the old file. The app writes a `.tmp` file first, checks it
 The app does not change any item on the pen that is not a file of the types above.
 
 Privacy: no account, no ads, no analytics, no tracking, no in-app purchases. The only permission is `INTERNET`.
-The app makes network requests only after you act. The web search starts only when you tap "Search the web". It sends the search text
+The app contacts no server before you choose a catalog or start a web search. The web search starts only when you tap "Search the web". It sends the search text
 and your IP address to DuckDuckGo. After you chose a catalog, the requests go only to the servers of that catalog.
 Those servers see your IP address and the User-Agent. The app is polite to the catalog server: it reads normal HTML pages only,
-one page at a time, with at least 5 seconds between two page requests. The privacy policy is in `docs/privacy.html`.
+and while the app is open it reads the remaining pages in the background one at a time, at least 5 seconds apart. A page that you ask for with a tap
+loads at once. It loads the start page of the catalog again after 7 days. The privacy policy is in `docs/privacy.html`.
 
 ## Which pens work
 
@@ -117,7 +118,7 @@ Tests are in `app/src/test/java/io/github/hterreb/penloader/`.
 ## Known limits
 
 - A catalog can change its pages at any time. If a refresh finds no entries, or fewer than half of the old entries, the app keeps the old catalog and shows an error.
-- The app reads one catalog page at a time, 5 seconds apart. A catalog with 275 pages needs about 25 minutes of foreground time to read them all. The Search tab shows the progress. The app does not read `robots.txt`.
+- In the background, the app reads one catalog page at a time, 5 seconds apart. A catalog with 275 pages needs about 25 minutes of foreground time to read them all. The Search tab shows the progress. The app does not read `robots.txt`.
 - If DuckDuckGo shows a bot check, the web search does not work. The app does not try to get around it. Type the address instead.
 - The app supports only the catalog types that `Catalog.kt` can read. An address that it cannot read gives an error.
 - One pen at a time. No background updates.

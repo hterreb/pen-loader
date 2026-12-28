@@ -11,6 +11,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -57,6 +58,7 @@ class HttpTest {
                 "/range-bad" -> ex.reply(206, gme.copyOf(128), "Content-Range" to "bytes 0-127/*")
                 "/range-ignored.gme" -> ex.reply(200, gme) // server answers 200 with the full body
                 "/range-nomagic.gme" -> ex.reply(206, ByteArray(128), "Content-Range" to "bytes 0-127/42")
+                "/zip" -> ex.reply(200, ByteArray(10), "Content-Type" to "application/zip")
                 "/a.mp3" -> ex.reply(200, ByteArray(3000) { 7 }) // no GME magic, Range ignored
                 "/r.MP3" -> ex.reply(206, ByteArray(128), "Content-Range" to "bytes 0-127/9000")
                 else -> ex.reply(404, ByteArray(0))
@@ -73,6 +75,13 @@ class HttpTest {
     @Test fun getTextAndUserAgent() {
         assertEquals("Gr\u00fc\u00dfe", httpGetText("$base/text"))
         assertEquals("PenLoader/1.2", userAgents.last())
+    }
+
+    @Test fun getTextRefusesWhatIsNotAPage() {
+        assertThrows(NotAPageException::class.java) { httpGetText("$base/zip") }
+        assertEquals(1, userAgents.size) // no retry
+        assertEquals("abc", readPage("abc".byteInputStream(), "u", max = 3))
+        assertThrows(NotAPageException::class.java) { readPage("abcd".byteInputStream(), "u", max = 3) }
     }
 
     @Test fun getText404Throws() {

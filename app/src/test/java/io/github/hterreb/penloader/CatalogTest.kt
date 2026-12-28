@@ -119,6 +119,19 @@ class CatalogTest {
         assertTrue(c.unresolved().none { it.pageId == e.pageId })
     }
 
+    @Test fun deadOrBinaryLinkIsRememberedAsEmpty() {
+        for (x in listOf(NotAPageException("u"), HttpStatusException(404, "u"))) {
+            val c = catalog(text = { if (it.endsWith("/two")) throw x else page })
+            assertTrue(c.resolve(c.refresh(ROOT).first { it.pageId.endsWith("/two") }).files.isEmpty())
+            assertTrue(c.unresolved().none { it.pageId.endsWith("/two") })
+        }
+    }
+
+    @Test fun badEntityDoesNotBreakThePage() {
+        val c = catalog(text = { a("/files/x.mp3", "A &#99999999999; &#x1F43B; &#xZZ;") })
+        assertEquals("A &#99999999999; \uD83D\uDC3B &#xZZ;", c.refresh(ROOT).single().title)
+    }
+
     @Test fun resolveFailureLeavesEntryUnresolved() {
         val c = catalog(text = { if (it.endsWith("/two")) throw IOException("down") else page })
         val e = c.refresh(ROOT).first { it.pageId.endsWith("/two") }

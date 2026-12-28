@@ -35,6 +35,11 @@ class UpdatesTest {
     @Test fun localHeaderUnreadableSameSize() = assertEquals(Status.UP_TO_DATE, status(pen("a.gme", id = null), remote()))
     @Test fun liveIdMismatchBeatsNewerDate() = assertEquals(Status.NAME_ID_MISMATCH, status(pen("a.gme"), remote(id = 2, date = "20300101", size = 5)))
 
+    @Test fun otherTypeWithDifferentSizeIsNeverAnUpdate() {
+        assertEquals(Status.OTHER_SIZE, status(pen("track01.mp3", id = null), remote(id = null, size = 5)))
+        assertEquals(Status.UP_TO_DATE, status(pen("track01.mp3", id = null), remote(id = null)))
+    }
+
     // step 1
     @Test fun idMatchOne() {
         val e = entry(cf("http://x/z.gme", "z.gme", 7))
