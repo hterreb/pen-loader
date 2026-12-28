@@ -20,7 +20,7 @@
 | T9 | Remove brand names from the files and the git history | all files | - | done |
 | T10 | Find public catalogs for audio pens | `Catalogs.kt` (data) | - | in progress |
 | T11 | Catalog by address: the user types an address or taps a known catalog | `Catalog.kt`, `Catalogs.kt`, `Http.kt`, their tests | T9 | in progress |
-| T12 | Generic app: copy files from the phone, more file types, catalog screen, privacy link, app ID `com.ainabler.penloader` | `MainActivity.kt`, `Pen.kt`, `Updates.kt`, `Gme.kt`, their tests, manifest, `app/build.gradle.kts` | T9 | in progress |
+| T12 | Generic app: copy files from the phone, more file types, catalog screen, privacy link, app ID `page.chaser.penloader` | `MainActivity.kt`, `Pen.kt`, `Updates.kt`, `Gme.kt`, their tests, manifest, `app/build.gradle.kts` | T9 | in progress |
 | T13 | Store material: listing text (English, German), icon, feature graphic, screenshots, privacy policy page | `store/`, `docs/`, `README.md`, `SPEC.md` | T9 | in progress |
 | T14 | Publish on Google Play: developer account "Chaser Studios Lutz Berreth" (organization, D-U-N-S) | Play Console | T10 to T13 | waiting |
 
@@ -70,7 +70,7 @@ Open items:
 ## T14: publish on Google Play
 
 1. Sign in to the Play Console with the organization account (owner).
-2. Create the app "Pen Loader" with the ID `com.ainabler.penloader`. The ID cannot change after the first upload.
+2. Create the app "Pen Loader" with the ID `page.chaser.penloader`. The ID cannot change after the first upload.
 3. Fill in the store listing, the privacy policy address, the data safety form, the content rating, the target audience and the other declarations.
 4. Upload the signed app bundle (AAB) to the internal test track. Install it from Google Play on the S24 Ultra and test it with the pen.
 5. Send the production release to review. Google decides about the release.
