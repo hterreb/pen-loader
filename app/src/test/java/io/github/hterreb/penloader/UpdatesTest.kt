@@ -155,6 +155,75 @@ class UpdatesTest {
     }
 }
 
+class UpdatesProbeTest {
+    private fun cf(url: String, name: String) = CatalogFile(url, name, 1, "20200101", 100)
+    private val open = CatalogEntry("p", "t", emptyList(), "c", listOf(cf("https://h/a/x.gme", "x.gme"), cf("https://h/a/y.gme", "y.gme"), cf("https://h/b/z.gme", "z.gme")), resolved = false)
+    private val pen = PenFile("My Book.gme", 100, GmeHeader(7, "20200101"))
+
+    @Test fun probesDistinctFoldersWithEncodedName() {
+        val seen = ArrayList<String>()
+        val s = checkPenFile(pen, listOf(open)) { seen += it; throw HttpStatusException(404, it) }
+        assertEquals(listOf("https://h/a/My%20Book.gme", "https://h/b/My%20Book.gme"), seen)
+        assertEquals(Status.NOT_FOUND_YET, s)
+    }
+
+    @Test fun probeIsCappedAtFive() {
+        val many = CatalogEntry("p", "t", emptyList(), "c", (1..9).map { cf("https://h/$it/x.gme", "x$it.gme") }, resolved = false)
+        var n = 0
+        checkPenFile(pen, listOf(many)) { n++; throw HttpStatusException(404, it) }
+        assertEquals(5, n)
+    }
+
+    @Test fun probeHitWithSameProductIdIsFound() {
+        var found: Match.Found? = null
+        val s = checkPenFile(pen, listOf(open), { it }, { found = it }) {
+            if (it.contains("/b/")) RemoteGme(GmeHeader(7, "20210101"), 100) else throw HttpStatusException(404, it)
+        }
+        assertEquals(Status.UPDATE_AVAILABLE, s)
+        assertEquals("https://h/b/My%20Book.gme", found!!.file.url)
+    }
+
+    @Test fun probeHitWithOtherIdIsNoHit() {
+        assertEquals(Status.NOT_FOUND_YET, checkPenFile(pen, listOf(open)) { RemoteGme(GmeHeader(8, "20210101"), 100) })
+    }
+
+    @Test fun otherTypeHitsByName() {
+        val s = checkPenFile(PenFile("s.mp3", 5, null), listOf(open)) { RemoteGme(null, 5) }
+        assertEquals(Status.UP_TO_DATE, s)
+    }
+
+    @Test fun allResolvedStaysNotInCatalog() {
+        val done = open.copy(resolved = true)
+        assertEquals(Status.NOT_IN_CATALOG, checkPenFile(pen, listOf(done)) { fail("fetch called"); RemoteGme(null, 1) })
+    }
+
+    @Test fun networkFailureInProbePropagates() {
+        try { checkPenFile(pen, listOf(open)) { throw IOException("down") }; fail("no exception") } catch (e: IOException) { assertEquals("down", e.message) }
+    }
+
+    @Test fun notFoundResolvesEntryOnceAndRetries() {
+        val old = CatalogEntry("p", "t", emptyList(), "c", listOf(CatalogFile("https://h/old/a.gme", "a.gme", 1, "20200101", 100)))
+        val fresh = old.copy(files = listOf(CatalogFile("https://h/new/a.gme", "a.gme", 1, "20200101", 100)))
+        var resolves = 0
+        val s = checkPenFile(PenFile("a.gme", 100, GmeHeader(1, "20200101")), listOf(old), { resolves++; fresh }) {
+            if (it.contains("/old/")) throw HttpStatusException(404, it) else RemoteGme(GmeHeader(1, "20220101"), 100)
+        }
+        assertEquals(Status.UPDATE_AVAILABLE, s)
+        assertEquals(1, resolves)
+        // Still 404 after the retry: the error stays.
+        try {
+            checkPenFile(PenFile("a.gme", 100, GmeHeader(1, "20200101")), listOf(old), { old }) { throw HttpStatusException(404, it) }
+            fail("no exception")
+        } catch (e: HttpStatusException) { assertEquals(404, e.code) }
+        // Other codes do not resolve.
+        try {
+            checkPenFile(PenFile("a.gme", 100, GmeHeader(1, "20200101")), listOf(old), { fail("resolved"); old }) { throw HttpStatusException(500, it) }
+            fail("no exception")
+        } catch (e: HttpStatusException) { assertEquals(500, e.code) }
+    }
+}
+
+
 class UpdatesNoHeaderTest {
     private fun cf(url: String, name: String, id: Long? = null) = CatalogFile(url, name, id, "20200101", 100)
     private fun e(vararg f: CatalogFile) = CatalogEntry("1", "t", emptyList(), "c", f.toList())

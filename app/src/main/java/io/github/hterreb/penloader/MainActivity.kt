@@ -11,7 +11,17 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.OpenableColumns
+import android.view.ViewGroup
 import android.view.WindowManager
+import android.webkit.CookieManager
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebStorage
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -57,11 +67,13 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -71,17 +83,22 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -96,7 +113,13 @@ import java.net.UnknownHostException
 data class Op(val label: String, val done: Long = 0, val total: Long = 0, val cancellable: Boolean = false, val bytes: Boolean = true)
 
 /** Result of an update check for one pen file: a status or an error text. */
-data class Check(val status: Status? = null, val error: String? = null)
+data class Check(val status: Status? = null, val error: String? = null, val found: Match.Found? = null)
+
+/** At least this long between two page requests to the catalog server (the pause that a typical robots.txt asks for). */
+internal const val PAGE_GAP_MS = 5_000L
+
+/** After a round with failed pages, the fill waits this long before it tries them again. */
+private const val RETRY_ROUND_MS = 60_000L
 
 private class UserCancel : IOException("Cancelled")
 
@@ -114,12 +137,6 @@ private fun errMsg(e: Throwable): String {
 /** The message for files that the pen does not support. */
 internal fun refusedText(names: List<String>) =
     "Not added: ${names.joinToString()}. Supported file types: ${PEN_EXTENSIONS.joinToString { ".$it" }}"
-
-/** The known catalogs whose name or note contains [query] (any case), in their given order. */
-internal fun filterCatalogs(all: List<CatalogSource>, query: String): List<CatalogSource> {
-    val q = query.trim()
-    return all.filter { q.isEmpty() || it.name.contains(q, ignoreCase = true) || it.note.contains(q, ignoreCase = true) }
-}
 
 /** A file that the user picked on the phone. */
 class Picked(val uri: Uri, val name: String)
@@ -146,7 +163,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var onPen by mutableStateOf<Map<String, String>>(emptyMap()) // catalog file URL -> pen file name
     val checks = mutableStateMapOf<String, Check>()
     var op by mutableStateOf<Op?>(null)
-    var catalogProgress by mutableStateOf<Pair<Int, Int>?>(null)
+    var refreshing by mutableStateOf(false)
+    var filling by mutableStateOf(false) // the background fill of catalog pages runs
     var catalogAddress by mutableStateOf<String?>(null) // null = the user has not chosen a catalog
     var choosing by mutableStateOf(false) // shows the catalog choice although a catalog is loaded
     var addAsk by mutableStateOf<AddAsk?>(null)
@@ -155,6 +173,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     @Volatile private var cancelled = false
     private var lastTick = 0L
+    private val net = Mutex() // held by a user operation, a refresh or one fill step: they never run together
+    private var fillJob: Job? = null
+    private var foreground = false
+    private var lastPage = 0L // SystemClock.elapsedRealtime() at the end of the last request to the catalog server
 
     init {
         viewModelScope.launch {
@@ -166,7 +188,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             catalogAddress = withContext(Dispatchers.IO) { catalog.address }
             recompute()
             // No network access before the user has chosen a catalog.
-            catalogAddress?.let { if (withContext(Dispatchers.IO) { catalog.isStale() }) refreshCatalog(it) }
+            catalogAddress?.let { if (withContext(Dispatchers.IO) { catalog.isStale() }) refreshCatalog(it) else startFillIfForeground() }
         }
     }
 
@@ -196,12 +218,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         op = Op(label, cancellable = cancellable)
         viewModelScope.launch {
             try {
-                block()
+                net.withLock { block() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 message = if (cancelled) "Cancelled" else errMsg(e)
             } finally {
+                lastPage = SystemClock.elapsedRealtime()
                 if (reload) {
                     try { connect(true) } catch (e: Exception) { if (message == null) message = "Pen: ${errMsg(e)}" }
                 }
@@ -250,11 +273,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Loads the catalog at [address]. A failure keeps the old catalog and its address. */
     fun refreshCatalog(address: String) {
-        if (catalogProgress != null) return
-        catalogProgress = 0 to 0
+        if (refreshing) return
+        refreshing = true
         viewModelScope.launch {
             try {
-                catalogEntries = withContext(Dispatchers.IO) { catalog.refresh(address) { d, t -> catalogProgress = d to t } }
+                net.withLock {
+                    catalogEntries = withContext(Dispatchers.IO) { catalog.refresh(address) }
+                    lastPage = SystemClock.elapsedRealtime()
+                }
                 catalogAddress = address
                 choosing = false
                 checks.clear()
@@ -266,8 +292,56 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 message = "Catalog refresh failed: ${errMsg(e)}"
             } finally {
-                catalogProgress = null
+                refreshing = false
             }
+            startFillIfForeground()
+        }
+    }
+
+    /** Called by the activity on start and stop: the fill runs only while the app is in the foreground. */
+    fun setForeground(on: Boolean) {
+        foreground = on
+        if (on) startFillIfForeground() else fillJob?.cancel()
+    }
+
+    private fun startFillIfForeground() {
+        if (foreground && fillJob?.isActive != true) fillJob = viewModelScope.launch { fill() }
+    }
+
+    /**
+     * Reads the unresolved catalog pages one at a time, [PAGE_GAP_MS] apart, while the app is in the foreground.
+     * The state is in the catalog cache, so a restart goes on where this stopped. A failed page is skipped and comes
+     * again in the next round, after [RETRY_ROUND_MS]. ponytail: no back-off by the kind of failure.
+     */
+    private suspend fun fill() {
+        filling = true
+        try {
+            while (true) {
+                var failed = 0
+                for (e in withContext(Dispatchers.IO) { catalog.unresolved() }) {
+                    delay(PAGE_GAP_MS - (SystemClock.elapsedRealtime() - lastPage))
+                    while (op != null || refreshing || !net.tryLock()) delay(500) // the user comes first
+                    try {
+                        // A refresh or the user can have resolved or removed the page while this waited.
+                        if (withContext(Dispatchers.IO) { catalog.unresolved() }.none { it.pageId == e.pageId }) continue
+                        withContext(Dispatchers.IO) { catalog.resolve(e, flush = false) }
+                        catalogEntries = catalog.load()
+                        recompute()
+                    } catch (x: CancellationException) {
+                        throw x
+                    } catch (x: Exception) {
+                        failed++
+                    } finally {
+                        lastPage = SystemClock.elapsedRealtime()
+                        net.unlock()
+                    }
+                }
+                if (failed == 0) return
+                delay(RETRY_ROUND_MS)
+            }
+        } finally {
+            filling = false
+            withContext(NonCancellable + Dispatchers.IO) { catalog.flush() }
         }
     }
 
@@ -288,7 +362,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         sem.withPermit {
                             if (cancelled) return@withPermit
                             val r = try {
-                                Check(status = checkPenFile(f, catalogEntries))
+                                var found: Match.Found? = null
+                                Check(status = checkPenFile(f, catalogEntries, { catalog.resolve(it) }, { found = it }), found = found)
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
@@ -302,13 +377,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }.awaitAll()
             }
         }
+        catalogEntries = catalog.load() // a 404 can have resolved entries again
+        recompute()
         if (cancelled) message = "Cancelled"
         else if (checks.values.any { it.error != null }) message = "Some files could not be checked: ${checks.values.firstNotNullOf { it.error }}"
     }
 
     /** Live size, space check, download, copy under [penName], cache cleanup. Blocks. */
-    private fun transfer(url: String, catalogName: String, penName: String, prefix: String = "") =
-        synchronized(transferLock) { transferLocked(url, catalogName, penName, prefix) }
+    private fun transfer(entry: CatalogEntry, file: CatalogFile, penName: String, prefix: String = "") =
+        synchronized(transferLock) {
+            with404Retry(entry, file, { catalog.resolve(it) }) { transferLocked(it.url, it.filename, penName, prefix) }
+        }
 
     private fun transferLocked(url: String, catalogName: String, penName: String, prefix: String) {
         setOp("${prefix}Checking $penName")
@@ -419,8 +498,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun update(file: PenFile) = launchOp("Updating ${file.name}", cancellable = true, reload = true) {
-        val m = matches[file.name] as? Match.Found ?: throw IOException("No catalog match for ${file.name}")
-        withContext(Dispatchers.IO) { transfer(m.file.url, m.file.filename, file.name) }
+        val m = foundFor(file.name) ?: throw IOException("No catalog match for ${file.name}")
+        withContext(Dispatchers.IO) { transfer(m.entry, m.file, file.name) }
+        catalogEntries = catalog.load()
         checks[file.name] = Check(Status.UP_TO_DATE)
         message = "Updated ${file.name}"
     }
@@ -431,8 +511,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         var ok = 0
         for ((i, f) in todo.withIndex()) {
             try {
-                val m = matches[f.name] as? Match.Found ?: throw IOException("no catalog match")
-                withContext(Dispatchers.IO) { transfer(m.file.url, m.file.filename, f.name, "(${i + 1} of ${todo.size}) ") }
+                val m = foundFor(f.name) ?: throw IOException("no catalog match")
+                withContext(Dispatchers.IO) { transfer(m.entry, m.file, f.name, "(${i + 1} of ${todo.size}) ") }
                 checks[f.name] = Check(Status.UP_TO_DATE)
                 ok++
             } catch (e: CancellationException) {
@@ -443,12 +523,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (!withContext(Dispatchers.IO) { pen.isConnected() }) { failed += "pen disconnected, stopped"; break }
             }
         }
+        catalogEntries = catalog.load()
         message = if (failed.isEmpty()) "Updated $ok of ${todo.size} files" else "Updated $ok of ${todo.size}. Failed: ${failed.joinToString("; ")}"
     }
 
-    fun add(file: CatalogFile) = launchOp("Adding ${file.filename}", cancellable = true, reload = true) {
-        withContext(Dispatchers.IO) { transfer(file.url, file.filename, file.filename) }
+    /** The catalog match of a pen file: from the catalog, or from the probe of the last update check. */
+    private fun foundFor(name: String) = matches[name] as? Match.Found ?: checks[name]?.found
+
+    fun add(entry: CatalogEntry, file: CatalogFile) = launchOp("Adding ${file.filename}", cancellable = true, reload = true) {
+        withContext(Dispatchers.IO) { transfer(entry, file, file.filename) }
+        catalogEntries = catalog.load()
         message = "Added ${file.filename}"
+    }
+
+    /** The user taps an entry whose page was not read yet: read it at once, add the file when there is one. */
+    fun add(entry: CatalogEntry) = launchOp("Reading catalog page", cancellable = true, reload = true) {
+        val r = withContext(Dispatchers.IO) { catalog.resolve(entry) }
+        catalogEntries = catalog.load()
+        recompute()
+        when (r.files.size) {
+            0 -> message = "No audio files on this page"
+            1 -> { withContext(Dispatchers.IO) { transfer(r, r.files[0], r.files[0].filename) }; message = "Added ${r.files[0].filename}" }
+            else -> message = "This page has ${r.files.size} files. Choose one."
+        }
     }
 
     fun delete(file: PenFile) = launchOp("Deleting ${file.name}", reload = true) {
@@ -494,9 +591,11 @@ class MainActivity : ComponentActivity() {
         }
         ContextCompat.registerReceiver(this, receiver, usb, ContextCompat.RECEIVER_EXPORTED)
         ContextCompat.registerReceiver(this, receiver, media, ContextCompat.RECEIVER_EXPORTED)
+        vm.setForeground(true)
     }
 
     override fun onStop() {
+        vm.setForeground(false)
         unregisterReceiver(receiver)
         super.onStop()
     }
@@ -533,10 +632,10 @@ fun MainScreen(vm: MainViewModel, onSelectPen: () -> Unit, onAddFiles: () -> Uni
                 TextButton(onClick = { menu = true }, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "More options" }) { Text("\u22EE") }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(
-                        text = { Text("Refresh catalog") }, enabled = vm.catalogProgress == null && vm.catalogAddress != null,
+                        text = { Text("Refresh catalog") }, enabled = !vm.refreshing && vm.catalogAddress != null,
                         onClick = { menu = false; vm.catalogAddress?.let { vm.refreshCatalog(it) } },
                     )
-                    DropdownMenuItem(text = { Text("Change catalog") }, enabled = vm.catalogProgress == null, onClick = { menu = false; vm.choosing = true; tab = 1 })
+                    DropdownMenuItem(text = { Text("Change catalog") }, enabled = !vm.refreshing, onClick = { menu = false; vm.choosing = true; tab = 1 })
                     DropdownMenuItem(text = { Text("Select pen") }, enabled = !vm.busy, onClick = { menu = false; onSelectPen() })
                     DropdownMenuItem(text = { Text("Privacy policy") }, onClick = {
                         menu = false
@@ -580,11 +679,18 @@ fun MainScreen(vm: MainViewModel, onSelectPen: () -> Unit, onAddFiles: () -> Uni
                     if (o.cancellable) TextButton(onClick = { vm.cancel() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
                 }
             }
-            vm.catalogProgress?.let { (d, t) ->
+            if (vm.refreshing) {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
-                    Text(if (t > 0) "Refreshing catalog: $d of $t" else "Refreshing catalog")
-                    if (t > 0) LinearProgressIndicator(progress = { d.toFloat() / t }, modifier = Modifier.fillMaxWidth())
-                    else LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Text("Refreshing catalog")
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
+            } else {
+                val open = vm.catalogEntries.count { !it.resolved }
+                if (vm.filling && open > 0) {
+                    Text(
+                        "Reading catalog pages: ${vm.catalogEntries.size - open} of ${vm.catalogEntries.size}",
+                        Modifier.padding(horizontal = 12.dp, vertical = 2.dp), style = MaterialTheme.typography.bodySmall,
+                    )
                 }
             }
             if (tab == 0) PenScreen(vm, onSelectPen, onAddFiles) else SearchScreen(vm, onSelectPen)
@@ -675,7 +781,7 @@ fun PenScreen(vm: MainViewModel, onSelectPen: () -> Unit, onAddFiles: () -> Unit
                         chk?.error != null -> Badge("Check failed: ${chk.error}", error = true)
                         chk?.status != null -> Badge(chk.status.label, error = chk.status == Status.NAME_ID_MISMATCH || chk.status == Status.SEVERAL_MATCHES, good = chk.status == Status.UP_TO_DATE)
                         vm.catalogAddress == null -> {} // no catalog chosen: no status
-                        m is Match.NotInCatalog -> Badge(Status.NOT_IN_CATALOG.label)
+                        m is Match.NotInCatalog -> Badge((if (vm.catalogEntries.any { !it.resolved }) Status.NOT_FOUND_YET else Status.NOT_IN_CATALOG).label)
                         m is Match.NameIdMismatch -> Badge(Status.NAME_ID_MISMATCH.label, error = true)
                         m is Match.SeveralMatches -> Badge(Status.SEVERAL_MATCHES.label, error = true)
                         else -> Badge("Not checked")
@@ -713,33 +819,100 @@ fun CatalogRow(title: String, note: String?, enabled: Boolean, onClick: () -> Un
     }
 }
 
-/** The catalog choice: a text field, the known catalogs filtered by it, and a row for a typed address. */
+/** The catalog choice: one text field, a row for a typed address, else a button for a web search. */
 @Composable
 fun CatalogChooser(vm: MainViewModel) {
     var text by rememberSaveable { mutableStateOf("") }
-    val known = filterCatalogs(KNOWN_CATALOGS, text)
+    var searching by rememberSaveable { mutableStateOf<String?>(null) } // the search text while the WebView is open
     val typed = if (text.isBlank()) null else normalizeAddress(text)?.takeIf { '.' in it }
-    val free = vm.catalogProgress == null
+    val free = !vm.refreshing
+    searching?.let { q ->
+        WebSearch(searchUrl(q), onPick = { searching = null; vm.refreshCatalog(it) }, onClose = { searching = null })
+        return
+    }
     LazyColumn(Modifier.fillMaxSize()) {
         item(key = "intro") {
             Text(
-                "Choose a catalog to search for audio files. Nothing is loaded from the network before you choose.",
+                "Enter the web address of a page with audio files, or search the web. Nothing is loaded from the network before you choose.",
                 Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             )
         }
         item(key = "field") {
             OutlinedTextField(
                 value = text, onValueChange = { text = it }, singleLine = true,
-                label = { Text("Catalog address or name") },
+                label = { Text("Search the web or enter an address") },
                 modifier = Modifier.fillMaxWidth().padding(8.dp),
             )
         }
         if (typed != null) item(key = "typed") { CatalogRow("Use $typed", null, free) { vm.refreshCatalog(typed) } }
-        items(known, key = { it.address }) { c -> CatalogRow(c.name, c.note, free) { vm.refreshCatalog(c.address) } }
-        if (typed == null && known.isEmpty()) item(key = "none") { Text("No catalog found. Type the web address of a catalog.", Modifier.padding(12.dp)) }
+        else item(key = "web") {
+            val q = text.ifBlank { defaultSearchText(java.util.Locale.getDefault().language == "de") }
+            Column(Modifier.padding(horizontal = 12.dp)) {
+                Button(onClick = { searching = q }, enabled = free, modifier = Modifier.heightIn(min = 48.dp)) { Text("Search the web") }
+                Text("The search text and your IP address go to the search engine.", style = MaterialTheme.typography.bodySmall)
+            }
+        }
         if (vm.catalogAddress != null) item(key = "keep") {
             TextButton(onClick = { vm.choosing = false }, modifier = Modifier.padding(horizontal = 4.dp).heightIn(min = 48.dp)) { Text("Keep the current catalog") }
         }
+    }
+}
+
+/**
+ * The result page of the search engine in a WebView. A tap on a result does not open the page: [searchNavigation]
+ * takes its address and [onPick] loads it as the catalog. No JavaScript (the result page works without it), no file or
+ * content access, no JavaScript interface, no location, no third-party cookies. Cookies and cache go when it closes.
+ */
+@Composable
+fun WebSearch(url: String, onPick: (String) -> Unit, onClose: () -> Unit) {
+    var failed by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
+    val pick by rememberUpdatedState(onPick)
+    val web = remember {
+        WebView(ctx).apply {
+            settings.javaScriptEnabled = false
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.setGeolocationEnabled(false)
+            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    if (!request.isForMainFrame) return false
+                    return when (val n = searchNavigation(request.url.toString())) {
+                        SearchNav.Stay -> false
+                        SearchNav.Block -> true
+                        is SearchNav.Pick -> { pick(n.address); true }
+                    }
+                }
+                override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                    if (request.isForMainFrame) failed = true
+                }
+                override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
+                    if (request.isForMainFrame && response.statusCode >= 400) failed = true
+                }
+            }
+            loadUrl(url)
+        }
+    }
+    DisposableEffect(web) {
+        onDispose {
+            web.stopLoading()
+            (web.parent as? ViewGroup)?.removeView(web)
+            web.clearCache(true); web.clearHistory(); web.clearFormData()
+            CookieManager.getInstance().removeAllCookies(null)
+            WebStorage.getInstance().deleteAllData()
+            web.destroy()
+        }
+    }
+    BackHandler(onBack = onClose)
+    Column(Modifier.fillMaxSize()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp)) { Text("Close") }
+            Text("Tap a page with audio files")
+        }
+        if (failed) Text("The search page could not be loaded. Check the network, then close and try again.", Modifier.padding(12.dp))
+        AndroidView(factory = { web }, modifier = Modifier.weight(1f).fillMaxWidth())
     }
 }
 
@@ -747,7 +920,9 @@ fun CatalogChooser(vm: MainViewModel) {
 fun SearchScreen(vm: MainViewModel, onSelectPen: () -> Unit) {
     if (vm.catalogAddress == null || vm.choosing) { CatalogChooser(vm); return }
     var query by rememberSaveable { mutableStateOf("") }
-    val all = remember(query, vm.catalogEntries) { if (query.isBlank()) emptyList() else searchCatalog(vm.catalogEntries, query) }
+    val all = remember(query, vm.catalogEntries) {
+        if (query.isBlank()) emptyList() else searchCatalog(vm.catalogEntries.filter { !it.resolved || it.files.isNotEmpty() }, query)
+    }
     val results = all.take(100)
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(
@@ -768,6 +943,10 @@ fun SearchScreen(vm: MainViewModel, onSelectPen: () -> Unit) {
                         (if (e.articleNumbers.isNotEmpty()) "Art. ${e.articleNumbers.joinToString(", ")} - " else "") + e.category,
                         style = MaterialTheme.typography.bodySmall,
                     )
+                    if (!e.resolved && e.files.isEmpty()) Button(
+                        onClick = { vm.add(e) }, enabled = vm.connected && !vm.busy,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text("Add to pen") }
                     for (f in e.files) {
                         val penName = vm.onPen[f.url]
                         val sameName = if (penName == null) vm.penFiles.firstOrNull { filenameKey(it.name) == filenameKey(f.filename) } else null
@@ -778,7 +957,7 @@ fun SearchScreen(vm: MainViewModel, onSelectPen: () -> Unit) {
                             mm is Match.SeveralMatches -> Badge(Status.SEVERAL_MATCHES.label, error = true)
                             sameName != null -> Badge("Name/ID mismatch: the pen has a different book under this name", error = true)
                             else -> Button(
-                                onClick = { vm.add(f) }, enabled = vm.connected && !vm.busy,
+                                onClick = { vm.add(e, f) }, enabled = vm.connected && !vm.busy,
                                 modifier = Modifier.heightIn(min = 48.dp),
                             ) { Text("Add to pen" + (f.size?.let { " (${mb(it)})" } ?: "")) }
                         }

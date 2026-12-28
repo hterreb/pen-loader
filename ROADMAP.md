@@ -23,7 +23,7 @@
 | T12 | Generic app: copy files from the phone, more file types, catalog screen, privacy link, app ID `page.chaser.penloader` | `MainActivity.kt`, `Pen.kt`, `Updates.kt`, `Gme.kt`, their tests, manifest, `app/build.gradle.kts` | T9 | done |
 | T13 | Store material: listing text (English, German), icon, feature graphic, screenshots, privacy policy page | `store/`, `docs/`, `README.md`, `SPEC.md` | T9 | texts, graphics and policy done, screenshots open |
 | T14 | Publish on Google Play: developer account "Chaser Studios Lutz Berreth" (organization, D-U-N-S) | Play Console | T10 to T13, T15 | waiting |
-| T15 | Find a catalog with a web search. No catalog list in the code. Read one page at a time, at most one every 5 seconds | app, docs, `store/` | T11, T12 | in progress |
+| T15 | Find a catalog with a web search. No catalog list in the code. Read one page at a time, at most one every 5 seconds | app, docs, `store/` | T11, T12 | done: 103 tests, search and download tested on the emulator |
 
 T0 to T5 run in parallel. Each task has its own git worktree and branch. The operator merges into `main`.
 
@@ -33,6 +33,7 @@ T0 to T5 run in parallel. Each task has its own git worktree and branch. The ope
 2. Use only Compose and the Android/Java standard library. Tests can use JUnit 4 and `org.json:json`.
 3. The UI text is English, as in the spec.
 4. Do not use the brand name of a pen or a publisher in the code, the docs, the store listing, the app name, the icon or the User-Agent.
+   The app has no list of catalogs. The user finds a catalog with the web search.
 5. A task is done when the project compiles, its tests pass and its commit is on its branch.
 
 ## Test status (2026-12-27)

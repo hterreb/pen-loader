@@ -1,38 +1,42 @@
 package io.github.hterreb.penloader
 
 import org.json.JSONArray
-import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.net.MalformedURLException
 import java.net.URL
 import java.net.URLDecoder
-import java.net.URLEncoder
 import java.text.Normalizer
 import java.util.Locale
-import java.util.concurrent.Callable
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicInteger
 
 /** [filename] is the URL basename, URL-decoded and NFC. [productId] is null when there is no .gme header. */
 data class CatalogFile(val url: String, val filename: String, val productId: Long?, val date: String?, val size: Long?)
 
-/** [title] has no "<one word> Audio<letters> " prefix. */
+/**
+ * [pageId] is the address of the sub-page, or the file address for a file that the catalog page links directly.
+ * [title] has no "<one word> Audio<letters> " prefix. [resolved] is false until the sub-page was read. A resolved entry
+ * without files is empty and is not shown.
+ */
 data class CatalogEntry(
     val pageId: String,
     val title: String,
     val articleNumbers: List<String>,
     val category: String,
     val files: List<CatalogFile>,
+    val resolved: Boolean = true,
 )
 
-/** The crawl result is empty or too small, so the old cache stays (SPEC section 6). */
+/** The crawl result is too small, so the old cache stays (SPEC section 6). */
 class CatalogStructureException : IOException("Catalog structure changed, refresh failed")
 
 private const val STALE_MILLIS = 7L * 24 * 60 * 60 * 1000
-private val FILE_URL = Regex("""https?://[^"'\s<>]+?\.(?:${PEN_EXTENSIONS.joinToString("|")})(?![A-Za-z0-9])""", RegexOption.IGNORE_CASE)
+
+/**
+ * The background fill writes the cache after this many resolved pages. One write of the whole file (about 100 KB)
+ * for every page would be many needless writes. A killed app loses at most this many pages and reads them again.
+ */
+private const val SAVE_EVERY = 10
 private val PREFIX = Regex("""^\S+\s+Audio\p{L}*\s+""", RegexOption.IGNORE_CASE)
 private val FIVE_DIGITS = Regex("""(?<!\d)\d{5}(?!\d)""")
 private val ANCHOR = Regex("""<a\s[^>]*?href\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*>(.*?)</a>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
@@ -40,42 +44,87 @@ private val BASE = Regex("""<base\s[^>]*?href\s*=\s*(?:"([^"]*)"|'([^']*)')""", 
 private val TITLE = Regex("""<title[^>]*>(.*?)</title>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
 private val GENERIC_TEXT = setOf("download", "hier", "here", "herunterladen", "link", "click here", "hier klicken")
 
-/** [getText], [fetchGme] and [parallelism] are test seams. */
+/** [getText] and [fetchGme] are test seams. */
 class Catalog(
     private val cacheFile: File,
     private val getText: (String) -> String = ::httpGetText,
     private val fetchGme: (String) -> RemoteGme = ::fetchRemoteGme,
-    private val parallelism: Int = 4,
 ) {
     private class Cache(val address: String, val entries: List<CatalogEntry>)
 
+    private val lock = Any()
+    private var mem: Cache? = null // the newest state. The file can be up to SAVE_EVERY pages behind.
+    private var unsaved = 0
+
+    private fun state(): Cache? = synchronized(lock) { mem ?: read().also { mem = it } }
+
     /** The cached entries, or an empty list when there is no readable cache. They belong to [address]. */
-    fun load(): List<CatalogEntry> = read()?.entries ?: emptyList()
+    fun load(): List<CatalogEntry> = state()?.entries ?: emptyList()
 
     /** The address of the cached catalog, or null when there is no readable cache. */
-    val address: String? get() = read()?.address
+    val address: String? get() = state()?.address
 
     /** True when there is no cache or it is older than 7 days. */
     fun isStale(nowMillis: Long = System.currentTimeMillis()): Boolean =
-        read() == null || nowMillis - cacheFile.lastModified() > STALE_MILLIS
+        state() == null || nowMillis - cacheFile.lastModified() > STALE_MILLIS
+
+    /** The entries whose sub-page was not read yet. */
+    fun unresolved(): List<CatalogEntry> = load().filter { !it.resolved }
 
     /**
-     * Blocks. Reads the catalog at [address] (a MindTouch portal page or a plain web page), saves and returns it.
-     * On an exception the old cache and its address are untouched. Entries of another address do not count as old.
+     * Blocks. Sends one request: the HTML page at [address]. Its sub-pages and direct file links become entries.
+     * Entries that are still there keep their known files. On an exception the old cache and its address are
+     * untouched. Entries of another address do not count as old.
      */
-    fun refresh(address: String, onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }): List<CatalogEntry> {
-        val cache = read()
-        val oldEntries = if (cache != null && cache.address == address) cache.entries else emptyList()
-        val oldFiles = oldEntries.flatMap { it.files }.associateBy { it.url }
-        val entries = crawl(address, oldFiles, onProgress)
-        if (entries.isEmpty() || entries.size * 2 < oldEntries.size) throw CatalogStructureException()
+    fun refresh(address: String): List<CatalogEntry> {
+        val old = state()?.takeIf { it.address == address }?.entries ?: emptyList()
+        val known = old.associateBy { it.pageId }
+        val entries = crawl(address).map { e -> known[e.pageId]?.let { e.copy(files = it.files, resolved = it.resolved) } ?: e }
+        if (entries.size * 2 < old.size) throw CatalogStructureException()
+        synchronized(lock) { write(Cache(address, entries)) }
+        return entries
+    }
+
+    /**
+     * Blocks. Reads the sub-page of [entry] (one request), reads size and header of each file, and stores the result.
+     * An entry without files is stored as empty. Any failure throws and leaves the entry unresolved.
+     * [flush] false is for the background fill: the file is written only every [SAVE_EVERY] pages.
+     */
+    fun resolve(entry: CatalogEntry, flush: Boolean = true): CatalogEntry {
+        val urls = if (isPenFile(filenameFromUrl(entry.pageId))) listOf(entry.pageId)
+        else anchors(entry.pageId, getText(entry.pageId)).map { it.first }.filter { isPenFile(filenameFromUrl(it)) }.distinct()
+        val files = urls.mapNotNull { u ->
+            try {
+                fetchGme(u).let { CatalogFile(u, filenameFromUrl(u), it.header?.productId, it.header?.date, it.size) }
+            } catch (e: HttpStatusException) {
+                if (e.code == 404) null else throw e // a dead link is dropped, another failure is tried again later
+            }
+        // One page can link the same file under two URLs. Keep one, or the match is ambiguous.
+        }.distinctBy { if (it.productId == null) it.url else it.copy(url = "") }
+        val done = entry.copy(files = files, resolved = true)
+        synchronized(lock) {
+            val c = state()
+            if (c != null && c.entries.any { it.pageId == entry.pageId }) {
+                val next = Cache(c.address, c.entries.map { if (it.pageId == entry.pageId) done else it })
+                if (flush || unsaved + 1 >= SAVE_EVERY) write(next) else { mem = next; unsaved++ }
+            }
+        }
+        return done
+    }
+
+    /** Writes the newest state to the file when it is behind. */
+    fun flush() = synchronized(lock) { if (unsaved > 0) mem?.let(::write) }
+
+    // Atomic: a temp file and a rename, so that a kill never leaves half a cache.
+    private fun write(c: Cache) {
         val tmp = File(cacheFile.path + ".tmp")
-        tmp.writeText(JSONObject().put("address", address).put("entries", toJson(entries)).toString())
+        tmp.writeText(JSONObject().put("address", c.address).put("entries", toJson(c.entries)).toString())
         if (!tmp.renameTo(cacheFile)) {
             cacheFile.delete()
             if (!tmp.renameTo(cacheFile)) throw IOException("Cannot write catalog cache")
         }
-        return entries
+        mem = c
+        unsaved = 0
     }
 
     private fun read(): Cache? = try {
@@ -85,134 +134,60 @@ class Catalog(
         null
     }
 
-    private class Node(val id: String, val title: String, val hasSub: Boolean, val category: String)
-
-    // Request failures propagate: invokeAll + Future.get rethrow them as ExecutionException.
-    private fun <T, R> ExecutorService.par(items: List<T>, f: (T) -> R): List<R> =
-        invokeAll(items.map { Callable { f(it) } }).map {
-            try {
-                it.get()
-            } catch (e: java.util.concurrent.ExecutionException) {
-                throw (e.cause as? IOException) ?: IOException(e.cause)
-            }
-        }
-
-    private fun crawl(address: String, oldFiles: Map<String, CatalogFile>, onProgress: (Int, Int) -> Unit): List<CatalogEntry> {
-        val pool = Executors.newFixedThreadPool(parallelism)
-        try {
-            val done = AtomicInteger()
-            val portal = portalRoot(address)
-            val pages: List<Pair<Node, List<String>>>
-            val fetches: Int
-            if (portal != null) {
-                val (api, rootId) = portal
-                val leaves = ArrayList<Node>()
-                val seen = HashSet<String>().apply { add(rootId) }
-                var level = children(api, rootId, null).filter { seen.add(it.id) }
-                while (level.isNotEmpty()) {
-                    leaves += level.filter { !it.hasSub }
-                    val next = pool.par(level.filter { it.hasSub }) { children(api, it.id, it.category) }
-                    level = next.flatten().filter { seen.add(it.id) }
-                }
-                onProgress(0, leaves.size)
-                pages = pool.par(leaves) { n ->
-                    val urls = extractUrls(getText("$api/${n.id}/contents?format=html&dream.out.format=json"))
-                    onProgress(done.incrementAndGet(), leaves.size)
-                    n to urls
-                }.filter { it.second.isNotEmpty() }
-                fetches = leaves.size
-            } else {
-                pages = plainPage(address)
-                if (pages.isEmpty()) throw IOException("No audio files found at this address")
-                fetches = done.incrementAndGet()
-            }
-            val unique = pages.flatMap { it.second }.distinct()
-            val total = fetches + unique.size
-            onProgress(done.get(), total)
-            val failed = AtomicInteger()
-            val headers = unique.zip(pool.par(unique) { url ->
-                val r = try { fetchGme(url) } catch (e: Exception) { failed.incrementAndGet(); null }
-                onProgress(done.incrementAndGet(), total)
-                r
-            }).toMap()
-            if (failed.get() * 10 > unique.size) {
-                throw IOException("Catalog refresh failed: ${failed.get()} of ${unique.size} file header requests failed")
-            }
-            return pages.map { (n, urls) ->
-                CatalogEntry(
-                    n.id, cleanTitle(n.title), articleNumbers(n.title), n.category,
-                    urls.map { u ->
-                        val r = headers[u]
-                        val o = oldFiles[u]
-                        if (r == null && o != null) o.copy(filename = filenameFromUrl(u))
-                        else CatalogFile(u, filenameFromUrl(u), r?.header?.productId, r?.header?.date, r?.size)
-                    // One page can link the same file under two URLs. Keep one, or the match is ambiguous.
-                    }.distinctBy { if (it.productId == null) it.url else it.copy(url = "") },
-                )
-            }
-        } finally {
-            pool.shutdownNow()
-        }
-    }
-
-    /**
-     * The API base and the root page id when [address] is a MindTouch portal page, else null.
-     * Only a clear "not a portal" answer (HTTP 4xx, not JSON, no id) gives null. Network failures propagate.
-     */
-    private fun portalRoot(address: String): Pair<String, String>? {
-        val url = URL(address)
-        val api = "https://${url.authority}/@api/deki/pages"
-        Regex("/@api/deki/pages/(\\d+)").find(url.path)?.let { return api to it.groupValues[1] }
-        val path = try { URLDecoder.decode(url.path.replace("+", "%2B"), "UTF-8") } catch (e: IllegalArgumentException) { url.path }
-        // The portal wants the path encoded twice, so that the slashes stay inside one URL segment.
-        val once = URLEncoder.encode(path.trim('/'), "UTF-8").replace("+", "%20")
-        val text = try {
-            getText("$api/=${URLEncoder.encode(once, "UTF-8")}?dream.out.format=json")
-        } catch (e: HttpStatusException) {
-            if (e.code in 400..499 && e.code != 408 && e.code != 429) return null else throw e
-        }
-        val id = try { JSONObject(text).optString("@id") } catch (e: JSONException) { return null }
-        return if (id.isEmpty()) null else api to id
-    }
-
-    /**
-     * The files that [address] links directly, one entry per file. Category is the page title.
-     * ponytail: only this one page. Linked pages are not crawled.
-     */
-    private fun plainPage(address: String): List<Pair<Node, List<String>>> {
+    private fun crawl(address: String): List<CatalogEntry> {
         val html = getText(address)
         val self = URL(address)
-        val base = BASE.find(html)?.let { m ->
-            try { URL(self, unescapeHtml((m.groups[1] ?: m.groups[2])!!.value.trim())) } catch (e: MalformedURLException) { null }
-        } ?: self
         val category = TITLE.find(html)?.let { tidy(plainText(it.groupValues[1])) }?.takeIf { it.isNotEmpty() } ?: self.host
-        val links = ArrayList<Pair<String, String>>()
-        for (m in ANCHOR.findAll(html)) {
-            val href = unescapeHtml((m.groups[1] ?: m.groups[2])!!.value.trim())
-            val url = try { URL(base, href) } catch (e: MalformedURLException) { continue }
-            if (url.protocol != "http" && url.protocol != "https") continue
-            val u = https(unwrapSafeLink(url.toString()))
-            if (isPenFile(filenameFromUrl(u))) links += u to tidy(plainText(m.groupValues[3]))
-        }
-        return links.groupBy({ it.first }, { it.second }).map { (u, texts) ->
+        val links = anchors(address, html)
+        val direct = links.filter { isPenFile(filenameFromUrl(it.first)) }.groupBy({ it.first }, { it.second }).map { (u, texts) ->
             val text = texts.firstOrNull { it.lowercase(Locale.ROOT) !in GENERIC_TEXT && it.isNotEmpty() }
             val title = text ?: filenameFromUrl(u).substringBeforeLast('.').replace('_', ' ').let(::tidy)
-            Node(u, title, false, category) to listOf(u)
+            CatalogEntry(u, title, emptyList(), category, listOf(CatalogFile(u, filenameFromUrl(u), null, null, null)), resolved = false)
         }
+        val subs = subPages(self, links.filter { !isPenFile(filenameFromUrl(it.first)) }, category)
+        if (direct.isEmpty() && subs.isEmpty()) throw IOException("No audio files found at this address")
+        return direct + subs
     }
+}
 
-    /** The subpages of [id]. [category] is null at the root level, where each page is its own category. */
-    private fun children(api: String, id: String, category: String?): List<Node> {
-        val page = JSONObject(getText("$api/$id/subpages?dream.out.format=json&limit=all")).opt("page.subpage")
-        val list = when (page) {
-            is JSONObject -> listOf(page)
-            is JSONArray -> (0 until page.length()).map { page.getJSONObject(it) }
-            else -> emptyList()
-        }
-        return list.map {
-            val title = it.getString("title")
-            Node(it.getString("@id"), title, it.optString("@subpages") == "true", category ?: cleanTitle(title))
-        }
+/**
+ * The links of [html] as (absolute https address without fragment, cleaned text). Uses the base element.
+ * Safe Links are unwrapped. Links that are not http or https are dropped.
+ */
+private fun anchors(address: String, html: String): List<Pair<String, String>> {
+    val self = URL(address)
+    val base = BASE.find(html)?.let { m ->
+        try { URL(self, unescapeHtml((m.groups[1] ?: m.groups[2])!!.value.trim())) } catch (e: MalformedURLException) { null }
+    } ?: self
+    val out = ArrayList<Pair<String, String>>()
+    for (m in ANCHOR.findAll(html)) {
+        val href = unescapeHtml((m.groups[1] ?: m.groups[2])!!.value.trim())
+        val url = try { URL(base, href) } catch (e: MalformedURLException) { continue }
+        if (url.protocol != "http" && url.protocol != "https") continue
+        out += https(unwrapSafeLink(url.toString())).substringBefore('#') to tidy(plainText(m.groupValues[3]))
+    }
+    return out
+}
+
+/**
+ * Sub-pages: links on the host of [self] with a path below the path of [self], and no other such link below them.
+ * The category is the title of the nearest parent link, else [pageTitle].
+ * ponytail: a page whose sub-pages are not below its own path gives no entries. The depth is not limited.
+ */
+private fun subPages(self: URL, links: List<Pair<String, String>>, pageTitle: String): List<CatalogEntry> {
+    val root = self.path.trimEnd('/')
+    val text = LinkedHashMap<String, String>() // address -> first non-empty text: a page links most sub-pages twice
+    for ((u, t) in links) {
+        val url = try { URL(u) } catch (e: MalformedURLException) { continue }
+        if (!url.host.equals(self.host, ignoreCase = true) || !url.path.startsWith("$root/") || url.path.length <= root.length + 1) continue
+        if (text[u].isNullOrEmpty()) text[u] = t
+    }
+    val path = text.keys.associateWith { URL(it).path.trimEnd('/') }
+    return text.filter { (u, _) -> path.values.none { it != path[u] && it.startsWith(path[u] + "/") } }.map { (u, t) ->
+        val parent = path.filter { (pu, p) -> pu != u && path[u]!!.startsWith("$p/") }.maxByOrNull { it.value.length }
+        val name = t.ifEmpty { filenameFromUrl(u).substringBeforeLast('.').replace('_', ' ') }
+        val cat = parent?.let { cleanTitle(text[it.key]!!) }?.takeIf { it.isNotEmpty() } ?: pageTitle
+        CatalogEntry(u, cleanTitle(name), articleNumbers(name), cat, emptyList(), resolved = false)
     }
 }
 
@@ -227,15 +202,10 @@ internal fun cleanTitle(raw: String): String = tidy(tidy(raw).replace(PREFIX, ""
 
 internal fun articleNumbers(title: String): List<String> = FIVE_DIGITS.findAll(title).map { it.value }.distinct().toList()
 
-/** All pen file URLs of a contents response (raw JSON text), unescaped, Safe Links unwrapped, https, without duplicates. */
-internal fun extractUrls(json: String): List<String> {
-    val text = Regex("""\\u([0-9a-fA-F]{4})""").replace(json.replace("\\/", "/")) { it.groupValues[1].toInt(16).toChar().toString() }
-    return FILE_URL.findAll(text).map { https(unwrapSafeLink(unescapeHtml(it.value))) }.distinct().toList()
-}
-
 private val NAMED = mapOf(
     "szlig" to "\u00df", "auml" to "\u00e4", "ouml" to "\u00f6", "uuml" to "\u00fc",
     "Auml" to "\u00c4", "Ouml" to "\u00d6", "Uuml" to "\u00dc", "nbsp" to "\u00a0",
+    "reg" to "\u00ae", "trade" to "\u2122", "ndash" to "\u2013", "mdash" to "\u2014",
 )
 
 private fun unescapeHtml(s: String): String =
@@ -269,7 +239,7 @@ internal fun filenameFromUrl(url: String): String {
 
 private fun toJson(entries: List<CatalogEntry>) = JSONArray().apply {
     for (e in entries) put(JSONObject().apply {
-        put("pageId", e.pageId).put("title", e.title).put("category", e.category)
+        put("pageId", e.pageId).put("title", e.title).put("category", e.category).put("resolved", e.resolved)
         put("articleNumbers", JSONArray(e.articleNumbers))
         put("files", JSONArray().apply {
             for (f in e.files) put(JSONObject().apply {
@@ -298,6 +268,7 @@ private fun fromJson(a: JSONArray) = (0 until a.length()).map { i ->
                 if (f.isNull("size")) null else f.getLong("size"),
             )
         },
+        e.optBoolean("resolved", true),
     )
 }
 

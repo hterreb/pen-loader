@@ -32,27 +32,29 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.95em}
 <p class="muted">Date: 28 December 2026. Applies to the Android app Pen Loader, version 1.2 (app ID <code>page.chaser.penloader</code>).</p>
 
 <h2>1. Controller</h2>
-<p>Chaser Studios Lutz Berreth, Germany.<br>Contact: CONTACT_EMAIL</p>
+<p>Chaser Studios Lutz Berreth, Germany.<br>Contact: hello@pen.chaser.page</p>
 
 <h2>2. Short version</h2>
 <p>The app has no account, no ads, no analytics and no tracking. The developer does not receive any data from the app. The app has only the INTERNET permission.</p>
 
 <h2>3. What the app stores on your phone</h2>
 <ul>
-<li><strong>Catalog cache:</strong> a list of titles and file addresses from the catalog that you chose. The app keeps it in its private storage so that search works fast.</li>
+<li><strong>Catalog cache:</strong> a list of titles, page addresses and file addresses from the catalog that you chose. The app keeps it in its private storage so that search works fast.</li>
 <li><strong>Folder permission:</strong> the app remembers the folder that you chose with the Android folder picker. The app can reach only this folder. You can remove the permission in the Android settings.</li>
 <li><strong>Temporary files:</strong> while the app copies or downloads a file, it writes a temporary file. The app deletes it after the copy.</li>
 </ul>
 <p>The app does not read your contacts, location, photos or other files. It reads only the files that you choose to copy and the pen folder that you chose. All of this stays on your phone. The developer cannot see it.</p>
 
 <h2>4. What leaves the phone, and to whom</h2>
-<p>The app makes network requests only after you chose an online catalog, by typing its address or by tapping a known catalog. The requests go only to the servers of that catalog (the address you chose and the file servers that it points to). They are: search and list requests, file downloads and checks of the file date and size.</p>
-<p>These servers see your IP address and the User-Agent of the app (a neutral name with the app name). They can see what you request. The operator of the catalog is responsible for its own server logs. Read the privacy policy of that operator. The developer of Pen Loader does not run these servers and does not receive this data.</p>
+<p>The app makes network requests only after you act. There are two kinds.</p>
+<p><strong>Web search.</strong> The app has no list of catalogs. If you tap "Search the web", the app shows the result page of DuckDuckGo (duckduckgo.com) inside the app. The app sends your search text and your IP address to DuckDuckGo, and DuckDuckGo sees the User-Agent of the WebView. DuckDuckGo is responsible for its own processing. Read its privacy policy. The app starts no search by itself. The web view does not use JavaScript, and the app deletes its cookies and cache when you close it. When you tap a result, the app does not open the page. It takes the web address and uses it as the catalog.</p>
+<p><strong>Catalog.</strong> After you chose a catalog, by typing its address or by tapping a search result, the requests go only to the servers of that catalog (the address you chose and the file servers that it points to). They are: page requests (one page at a time, at least 5 seconds apart), file downloads and checks of the file date and size.</p>
+<p>The catalog servers see your IP address and the User-Agent of the app (a neutral name with the app name). They can see what you request. The operator of the catalog is responsible for its own server logs. Read the privacy policy of that operator. The developer of Pen Loader does not run these servers and does not receive this data.</p>
 <p>The app sends no other data. It does not send your files to any server. It uses no third-party SDK.</p>
 <p>This web page is hosted on GitHub Pages. The host can log the IP address of visitors of this page. The app does not open this page by itself.</p>
 
 <h2>5. Legal basis (GDPR)</h2>
-<p>The developer does not process personal data of app users. The processing on your phone is under your control. Where the use of the app involves data processing, the basis is Art. 6(1)(b) GDPR (providing the function that you request) and, for the network requests that you start, your own action. The processing at the catalog servers falls under the responsibility of their operators.</p>
+<p>The developer does not process personal data of app users. The processing on your phone is under your control. Where the use of the app involves data processing, the basis is Art. 6(1)(b) GDPR (providing the function that you request) and, for the network requests that you start, your own action. The processing at the catalog servers and at DuckDuckGo falls under the responsibility of their operators.</p>
 
 <h2>6. Your rights</h2>
 <p>You have the right of access (Art. 15), rectification (Art. 16), erasure (Art. 17), restriction (Art. 18), data portability (Art. 20) and objection (Art. 21) under the GDPR. You can complain to a data protection authority (Art. 77), for example in your country of residence. Because the developer holds no data about you, most of these rights have nothing to act on. For data at a catalog server, contact the operator of that server.</p>
@@ -72,27 +74,29 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.95em}
 <p class="muted">Stand: 28. Dezember 2026. Gilt für die Android-App Pen Loader, Version 1.2 (App-ID <code>page.chaser.penloader</code>).</p>
 
 <h2>1. Verantwortlicher</h2>
-<p>Chaser Studios Lutz Berreth, Deutschland.<br>Kontakt: CONTACT_EMAIL</p>
+<p>Chaser Studios Lutz Berreth, Deutschland.<br>Kontakt: hello@pen.chaser.page</p>
 
 <h2>2. Kurzfassung</h2>
 <p>Die App hat kein Konto, keine Werbung, keine Analyse und kein Tracking. Der Entwickler erhält keine Daten aus der App. Die App hat nur die Berechtigung INTERNET.</p>
 
 <h2>3. Was die App auf Ihrem Handy speichert</h2>
 <ul>
-<li><strong>Katalog-Cache:</strong> eine Liste von Titeln und Dateiadressen aus dem Katalog, den Sie gewählt haben. Die App hält sie im privaten Speicher der App, damit die Suche schnell ist.</li>
+<li><strong>Katalog-Cache:</strong> eine Liste von Titeln, Seitenadressen und Dateiadressen aus dem Katalog, den Sie gewählt haben. Die App hält sie im privaten Speicher der App, damit die Suche schnell ist.</li>
 <li><strong>Ordnerberechtigung:</strong> die App merkt sich den Ordner, den Sie mit der Android-Ordnerauswahl gewählt haben. Die App erreicht nur diesen Ordner. Sie können die Berechtigung in den Android-Einstellungen entfernen.</li>
 <li><strong>Temporäre Dateien:</strong> während die App eine Datei kopiert oder herunterlädt, schreibt sie eine temporäre Datei. Die App löscht sie nach dem Kopieren.</li>
 </ul>
 <p>Die App liest weder Ihre Kontakte noch Ihren Standort, Ihre Fotos oder andere Dateien. Sie liest nur die Dateien, die Sie zum Kopieren auswählen, und den Stift-Ordner, den Sie gewählt haben. Das alles bleibt auf Ihrem Handy. Der Entwickler kann es nicht sehen.</p>
 
 <h2>4. Was das Handy verlässt, und an wen</h2>
-<p>Die App sendet Netzwerkanfragen erst, nachdem Sie einen Online-Katalog gewählt haben, indem Sie seine Adresse eingeben oder einen bekannten Katalog antippen. Die Anfragen gehen nur an die Server dieses Katalogs (die gewählte Adresse und die Dateiserver, auf die sie verweist). Es sind Such- und Listenanfragen, Datei-Downloads und Prüfungen von Dateidatum und Dateigröße.</p>
-<p>Diese Server sehen Ihre IP-Adresse und den User-Agent der App (ein neutraler Name mit dem App-Namen). Sie können sehen, was Sie anfragen. Der Betreiber des Katalogs ist für seine eigenen Server-Protokolle verantwortlich. Lesen Sie die Datenschutzerklärung dieses Betreibers. Der Entwickler von Pen Loader betreibt diese Server nicht und erhält diese Daten nicht.</p>
+<p>Die App sendet Netzwerkanfragen erst, nachdem Sie etwas ausgelöst haben. Es gibt zwei Arten.</p>
+<p><strong>Websuche.</strong> Die App hat keine Liste von Katalogen. Wenn Sie „Search the web“ antippen, zeigt die App die Ergebnisseite von DuckDuckGo (duckduckgo.com) in der App an. Die App sendet Ihren Suchtext und Ihre IP-Adresse an DuckDuckGo, und DuckDuckGo sieht den User-Agent der WebView. DuckDuckGo ist für seine eigene Verarbeitung verantwortlich. Lesen Sie dessen Datenschutzerklärung. Die App startet keine Suche von selbst. Die Webansicht nutzt kein JavaScript, und die App löscht ihre Cookies und ihren Cache, wenn Sie sie schließen. Wenn Sie ein Ergebnis antippen, öffnet die App die Seite nicht. Sie übernimmt die Webadresse und nutzt sie als Katalog.</p>
+<p><strong>Katalog.</strong> Nachdem Sie einen Katalog gewählt haben, indem Sie seine Adresse eingeben oder ein Suchergebnis antippen, gehen die Anfragen nur an die Server dieses Katalogs (die gewählte Adresse und die Dateiserver, auf die sie verweist). Es sind Seitenanfragen (eine Seite nach der anderen, mit mindestens 5 Sekunden Abstand), Datei-Downloads und Prüfungen von Dateidatum und Dateigröße.</p>
+<p>Die Katalog-Server sehen Ihre IP-Adresse und den User-Agent der App (ein neutraler Name mit dem App-Namen). Sie können sehen, was Sie anfragen. Der Betreiber des Katalogs ist für seine eigenen Server-Protokolle verantwortlich. Lesen Sie die Datenschutzerklärung dieses Betreibers. Der Entwickler von Pen Loader betreibt diese Server nicht und erhält diese Daten nicht.</p>
 <p>Die App sendet keine anderen Daten. Sie sendet Ihre Dateien an keinen Server. Sie nutzt kein SDK von Dritten.</p>
 <p>Diese Webseite liegt bei GitHub Pages. Der Hoster kann die IP-Adresse der Besucher dieser Seite protokollieren. Die App öffnet diese Seite nicht von selbst.</p>
 
 <h2>5. Rechtsgrundlage (DSGVO)</h2>
-<p>Der Entwickler verarbeitet keine personenbezogenen Daten der Nutzer der App. Die Verarbeitung auf Ihrem Handy liegt in Ihrer Hand. Soweit die Nutzung der App eine Datenverarbeitung enthält, ist die Grundlage Art. 6 Abs. 1 lit. b DSGVO (Bereitstellung der Funktion, die Sie wünschen) und, bei den Netzwerkanfragen, die Sie auslösen, Ihre eigene Handlung. Die Verarbeitung auf den Katalog-Servern liegt in der Verantwortung ihrer Betreiber.</p>
+<p>Der Entwickler verarbeitet keine personenbezogenen Daten der Nutzer der App. Die Verarbeitung auf Ihrem Handy liegt in Ihrer Hand. Soweit die Nutzung der App eine Datenverarbeitung enthält, ist die Grundlage Art. 6 Abs. 1 lit. b DSGVO (Bereitstellung der Funktion, die Sie wünschen) und, bei den Netzwerkanfragen, die Sie auslösen, Ihre eigene Handlung. Die Verarbeitung auf den Katalog-Servern und bei DuckDuckGo liegt in der Verantwortung ihrer Betreiber.</p>
 
 <h2>6. Ihre Rechte</h2>
 <p>Sie haben nach der DSGVO das Recht auf Auskunft (Art. 15), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung (Art. 18), Datenübertragbarkeit (Art. 20) und Widerspruch (Art. 21). Sie können sich bei einer Datenschutz-Aufsichtsbehörde beschweren (Art. 77), zum Beispiel in Ihrem Wohnsitzland. Da der Entwickler keine Daten über Sie hält, laufen die meisten dieser Rechte ins Leere. Für Daten auf einem Katalog-Server wenden Sie sich an den Betreiber dieses Servers.</p>

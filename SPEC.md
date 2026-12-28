@@ -13,8 +13,9 @@
 **In scope:**
 - Copy audio files from the phone to the pen. File types: gme, kii, ouf, mp3, wav, ogg, bnl, ap4.
 - Show the files of these types on the pen, with size. Delete a file from the pen. Show the free space.
-- Optional catalog: the user types the address of an online catalog, or taps a known catalog from the list.
+- Optional catalog: the user types the address of a web page with audio files, or starts a web search and taps a result.
   The app then searches the catalog by title or article number, downloads a file and copies it to the pen.
+  The app has no list of known catalogs.
 - Optional update check: for each pen file, show a status (section 7). Update one file or all files.
 - Match pen files to the catalog by file name, and by the product ID in the file header (gme files) if the name does not match.
 
@@ -23,37 +24,38 @@ pens that do not appear as a USB drive.
 
 **Which pens work:** Pens that appear as a USB drive (mass storage) and play files of the types above. The phone needs USB OTG.
 The app is tested with one pen. The app does not name pen makers or publishers, in the app name, the icon, the User-Agent or the store text.
-The only exception is the list of known catalogs in `Catalogs.kt`, which names the operator of each catalog.
+The app has no list of catalogs and no catalog address. The user finds a catalog with the web search.
 
 **Privacy rules (hard requirements):**
 - No account, no ads, no analytics, no tracking, no in-app purchases, no third-party SDK.
 - The only permission is `INTERNET`. Folder access goes through the Android folder picker.
-- The app makes network requests only after the user chose a catalog. They go only to the servers of that catalog.
-  Those servers see the IP address and the User-Agent.
+- The app makes network requests only after the user acted. Two kinds exist:
+  - The web search starts only when the user taps "Search the web". It sends the search text and the IP address to DuckDuckGo.
+  - After the user chose a catalog, the requests go only to the servers of that catalog. Those servers see the IP address and the User-Agent.
 - Stored on the phone: the catalog cache, the folder permission, temporary files. Uninstall removes them.
 - The privacy policy is at https://hterreb.github.io/pen-loader/privacy.html (source: `docs/privacy.html`).
 
 **Distribution:** Google Play (task T14). The store material is in `store/`. An APK is for tests only.
 
-## 2. Verified facts (2026-12-27)
+## 2. Verified facts (2026-12-28)
 
-These facts are measured on one reference catalog and one pen. The catalog is a MindTouch service portal with an anonymous JSON API.
+These facts are measured on one reference catalog and one pen. The catalog is a MindTouch service portal.
+The catalog operator does not allow the JSON API (`Disallow: /@*` in `robots.txt`) and asks for `Crawl-delay: 5`. The normal HTML pages are allowed. The app uses only HTML pages.
 
 | Topic | Fact |
 |---|---|
-| Catalog source | The reference catalog runs MindTouch and has an anonymous JSON API. Its root page has an ID that the app finds from the typed address. |
-| List pages | `GET https://service.example.org/@api/deki/pages/{id}/subpages?dream.out.format=json&limit=all`. Recurse while `@subpages == "true"`. `page.subpage` is an object when only one subpage exists, not an array. |
-| Catalog size | The root page has 16 children: 12 categories with files and 4 empty link pages. 280 leaf pages, 312 unique .gme URLs. 4 pages have no .gme link. One page links the same file under two URLs. |
-| Find the file link | `GET .../pages/{id}/contents?format=html&dream.out.format=json`. Unescape `\/`, then use regex `https?://[^"'\s<>]+?\.gme`. Some pages have 2 files (2 editions, for example a `_RL` suffix). Decode HTML entities in the link: 2 links contain `&szlig;`. |
-| File hosts | `cdn.example.org`, `files.example.org`. One link is wrapped in an Outlook Safe Links URL: take its `url` query parameter. |
-| Crawl time | About 23 s with 4 parallel requests (measured from a computer). |
-| File servers | Both hosts send `Content-Length` and `Last-Modified` on HEAD. A request with `Range: bytes=0-127` gets `206` and `Content-Range: bytes 0-127/<total size>`, so one request gives the header and the file size. |
+| Catalog page | One HTML page of about 220 KB. It has about 290 links to sub-pages, most of them twice (once with an empty text). The link text has entities such as `&nbsp;`, `&szlig;`, `&reg;`. |
+| Sub-pages | A link on the same host with a path below the path of the catalog address. Only leaves count. The parent link gives the category. 275 sub-pages. |
+| File links | A sub-page links 1 or 2 files with `<a href="...gme">` (2 editions, for example a `_RL` suffix). Decode entities in the link. One link can be wrapped in an Outlook Safe Links URL: take its `url` query parameter. |
+| File hosts | One or two hosts of the catalog operator. |
+| File servers | A request with `Range: bytes=0-127` gets `206` and `Content-Range: bytes 0-127/<total size>`, so one request gives the header and the file size. |
 | GME header (gme files) | `0x14`: uint32 LE = product ID. `0x20`: length byte L, then an ASCII string of L bytes (a fixed signature text of a chip vendor, with a copyright year and a version, L = 49; the exact text is in `Gme.kt`). Then 8 bytes `YYYYMMDD` = file date. A language string (for example `GERMAN`) can follow. The first 128 bytes are sufficient. |
 | Header examples | `WWW Weltatlas.gme`: product ID 45, date `20191018`. `Weltkarte.gme`: product ID 57, date `20141105`. |
 | Match pen file to catalog | 26 of the 27 files on the current pen match a catalog URL basename (URL-decoded, Unicode NFC, case-insensitive). Unmatched: `WN.gme`. For files like this, use the product ID (section 7). |
 | Pen | USB mass storage. The audio files are in the root folder. The root also holds system items (`system/`, `update/`, `TestFile/`, `TestTone/`, `System Volume Information/`, a hidden log file, `autorun.inf`, `Prodtest.txt`, ...). The app must not change these. |
+| Emulator test | The refresh finds 275 sub-pages with one request. The background fill reads about 12 pages in a minute. |
 
-**Risk:** A catalog API is usually not documented. The operator can change it at any time. Section 6 makes this failure visible.
+**Risk:** A catalog page is not an API. The operator can change it at any time. Section 6 makes this failure visible.
 
 ## 3. Why a native app
 
@@ -70,7 +72,7 @@ A web app (or a wrapper around a web app) cannot do this job: Chrome on Android 
   - Free space comes from `Os.fstatvfs` on a file descriptor of the root document (tested on emulators with API 29 and 36). The root row (`COLUMN_AVAILABLE_BYTES`) needs `MANAGE_DOCUMENTS`, which a normal app cannot get. `StatFs` does not work with SAF.
   - From Android 11 on, the system picker blocks the root folder of an SD card, but it allows the root folder of a USB drive (AOSP `ExternalStorageProvider`). The virtual disk of the emulator counts as an SD card, so only a real pen can show this.
   - **Risk:** The persisted URI can stop working when the pen is plugged in again. If that happens often on a real phone, the fallback is libaums (raw USB plus its own FAT32 code). Add libaums only when SAF fails in a real test.
-- **Catalog cache:** One JSON file in `filesDir`. The reference catalog has 312 rows. That does not need a database.
+- **Catalog cache:** One JSON file in `filesDir` (about 90 KB for the reference catalog). That does not need a database. The file is written atomically (temp file, then rename).
 - **Download and copy (the pen must stay readable at all times):**
   1. Download to `cacheDir/<name>.part`.
   2. Verify: the byte count is equal to `Content-Length`. For gme files, the bytes from `0x21` start with the signature text. If a check fails, delete the part file, show an error and do not touch the pen.
@@ -98,11 +100,25 @@ A web app (or a wrapper around a web app) cannot do this job: Chrome on Android 
 
 ## 6. Catalog refresh
 
+The app is polite to the catalog server: normal HTML pages only, one request at a time, a pause between page requests.
+
 - **When:** at first start, when the cache is older than 7 days, or on "Refresh catalog".
-- **How:** crawl as in section 2 with 4 parallel requests, a 30 s timeout, one retry and a neutral `User-Agent` with the app name.
-- **File headers:** For each catalog file, send one `Range: bytes=0-127` request (section 2) and store the product ID, date and size. That is 312 more small requests. The extra crawl time is not measured yet.
-- **Entry:** `{pageId, title, articleNumbers[], category, files: [{url, filename, productId, date, size}]}`. A file whose header cannot be read gets `productId = null`. It can still match by name.
-- **Show failures:** If the crawl returns 0 entries, or fewer than 50 % of the entries in the old cache, keep the old cache and show "Catalog structure changed, refresh failed". The probable cause is a change to the portal.
+- **Refresh:** one request, the HTML page at the catalog address. From it the app collects links to pen files (direct entries) and sub-pages (entries without files yet). The app keeps the known files of entries that are still on the page. A neutral `User-Agent` with the app name, a 30 s timeout and one retry.
+- **Resolve:** read the sub-page of one entry (one request), find its file links, and send one `Range: bytes=0-127` request per file (section 2). Store product ID, date and size. An entry without a file is stored as empty and is not shown. A tap on an entry in the search list resolves it at once.
+- **Background fill:** while the app is in the foreground and entries are unresolved, the app resolves one entry at a time, with at least 5 seconds between two page requests (`PAGE_GAP_MS`). It never runs together with a user action. It stops when the app leaves the foreground and goes on at the next start. A failed page is skipped and comes again in the next round, 60 seconds later. The Search tab shows "Reading catalog pages: 40 of 276". The cache file is written after every 10 pages and when the fill stops.
+- **Entry:** `{pageId, title, articleNumbers[], category, resolved, files: [{url, filename, productId, date, size}]}`. `pageId` is the address of the sub-page. A file whose header cannot be read gets `productId = null`. It can still match by name.
+- **No files:** If the page has neither pen file links nor sub-pages, the refresh shows "No audio files found at this address".
+- **Show failures:** If the new page has fewer than 50 % of the entries in the old cache, keep the old cache and show "Catalog structure changed, refresh failed".
+- **Moved file:** If a file address answers 404 during a check or a transfer, the app resolves its entry again once and tries again.
+
+## 6a. Web search
+
+- The catalog choice has one text field "Search the web or enter an address". If the text is a usable address, the row "Use <address>" starts the refresh.
+- Otherwise the button "Search the web" opens the result page of DuckDuckGo (`https://duckduckgo.com/?q=<text>`) in a WebView in the app. An empty field gives the query "audio pen audio files download" (German phone: "Hörstift Audiodateien Download"). The app sends the search text and the IP address to DuckDuckGo. The app shows this next to the button.
+- A tap on a result does not open the page. `shouldOverrideUrlLoading` takes each main-frame address outside the search engine (after its redirect link `/l/?uddg=`), closes the WebView and loads this address as the catalog.
+- WebView settings: no JavaScript (the result page works without it), no file or content access, no JavaScript interface, no location, no third-party cookies. Cookies, cache and web storage are cleared when the WebView closes.
+- Close or Back returns to the choice. An error page shows a short text.
+- The app does not try to get around a bot check of the search engine. If the check appears, the web search is not usable.
 
 ## 7. Update check
 
@@ -125,13 +141,16 @@ A web app (or a wrapper around a web app) cannot do this job: Chrome on Android 
 | Remote date > local date | Update available |
 | Dates are equal or cannot be read, and the sizes are different | Update available |
 | All other cases | Up to date |
-| F does not match a catalog file | Not in catalog |
+| F does not match a catalog file, and all entries are resolved | Not in catalog |
+| F does not match, and entries are not resolved yet | Probe (below). Then Found, or "Not found yet" |
 | Name matches, product ID is different | Name/ID mismatch |
 | More than one ID match, none clearly newest | Several matches |
 
 **Why the header date and not `Last-Modified`:** A copy on the FAT pen gets the date of the copy, not the date from the server. The header date is inside the file, so it stays the same after a copy.
 
-**Cost:** 1 small request per file. For 27 files, that is 27 requests and a few seconds.
+**Probe:** If F has no match while entries are unresolved, the app asks the folders of the known file addresses (distinct, at most 5) for the file name (percent-encoded), with one Range request each. A hit has the same product ID (gme) or the same name (other types). It counts as a match. No hit gives "Not found yet".
+
+**Cost:** 1 small request per file (up to 5 more for a file without match while entries are unresolved). For 27 files, that is 27 requests and a few seconds.
 
 ## 8. Edge cases
 
@@ -142,7 +161,7 @@ A web app (or a wrapper around a web app) cannot do this job: Chrome on Android 
 | Download fails, wrong size or wrong magic | Delete the part file and show an error. The pen does not change. |
 | Pen unplugged during a copy | The old file stays. The app deletes the `.tmp` file at the next connect. |
 | Item in the root that is not a file of the listed types, or a subfolder | Do not show it. Do not change it. |
-| No network | Search uses the cache. Download and update check show an error. |
+| No network | Search uses the cache. Download and update check show an error. The background fill waits and tries again. |
 
 ## 9. Tests
 
@@ -152,6 +171,7 @@ A web app (or a wrapper around a web app) cannot do this job: Chrome on Android 
 - Product ID matching: 1 match, several matches with one newest, several without, 0 matches, name match with a different ID.
 - The update decision table in section 7.
 - Title cleanup, article number parser, Safe Links unwrap, German folding in search.
+- Sub-page extraction (nested paths, duplicates, entities), one request per refresh, resolve, kept files, cache write rule, probe, 404 retry, redirect link of the search engine.
 
 **Manual tests on a real phone with a real pen (repeat 1 and 2 on one Android 10–13 phone):**
 1. Select the pen. The pen list shows 27 files.
@@ -159,12 +179,12 @@ A web app (or a wrapper around a web app) cannot do this job: Chrome on Android 
 3. Delete `Weltkarte.gme`, then add it again from search.
 4. Run the update check. Expected: every file is up to date, or has a clear status. `WN.gme` gets "Not in catalog" (seen on the real pen, 2026-12-28).
 5. Unplug the pen during a copy. Expected: the old file still plays on the pen, and the next connect removes the `.tmp` file.
-6. Airplane mode. Expected: search works, other actions show errors.
+6. Airplane mode. Expected: search works, other actions show errors, the background fill waits.
 
 ## 10. Size and delivery
 
-- One Gradle module with 6 Kotlin files: `MainActivity` (Compose UI), `Catalog` (crawl and cache), `Gme` (header parser), `Http` (requests and download), `Pen` (SAF operations), `Updates` (status logic) and the tests.
-- About 1300 lines of code, plus tests.
+- One Gradle module with 7 Kotlin files: `MainActivity` (Compose UI), `Catalog` (page reader and cache), `Catalogs` (file types, address check), `Search` (web search links), `Gme` (header parser), `Http` (requests and download), `Pen` (SAF operations), `Updates` (status logic) and the tests.
+- About 1900 lines of code, plus tests.
 - Delivery: a signed app bundle (AAB) on Google Play. For tests, a signed APK that you copy to the phone and tap to install.
 - A build needs the Android command-line tools and JDK 21.
 
@@ -173,7 +193,7 @@ A web app (or a wrapper around a web app) cannot do this job: Chrome on Android 
 1. App name: **Pen Loader**.
 2. Devices: **Android 10+** (minSdk 29).
 3. Matching by product ID: **in scope** (section 7).
-4. Catalog: **chosen by the user** by address or from a list of known catalogs. No catalog is required.
+4. Catalog: **chosen by the user** by address or by a web search that the user starts. No list of catalogs in the app. No catalog is required.
 5. File types: gme, kii, ouf, mp3, wav, ogg, bnl, ap4.
 6. App ID: **`page.chaser.penloader`** (owner decision, 2026-12-28). It cannot change after the first Play upload.
 7. Distribution: **Google Play**, developer "Chaser Studios Lutz Berreth". Privacy page on GitHub Pages (`docs/`).
