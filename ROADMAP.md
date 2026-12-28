@@ -74,7 +74,7 @@ Open items:
 1. Change the developer account from personal to organization. Google has these conditions, in this order:
    1. The organization has a website, and the owner has verified it in the Google Search Console. Done: https://chaser.page.
    2. The trader status is declared (owner).
-   3. A payments profile for the organization exists, with the D-U-N-S number. Done on 2026-12-28. Google verifies it with a business document and an official ID (owner).
+   3. A payments profile for the organization exists, with the D-U-N-S number. Done on 2026-12-28. The owner uploaded the documents. Google reviews them since 2026-12-29. This can take some days.
    4. After the change, wait 72 hours before you submit a new app.
    Google Play then shows the name, the address, the phone number and the e-mail address of the organization. The change cannot be undone.
 2. Create the app "Pen Loader" with the ID `page.chaser.penloader`. The ID cannot change after the first upload.
