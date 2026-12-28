@@ -81,7 +81,7 @@ class CatalogTest {
     @Test fun crawlHandlesObjectArrayAndNoLinkPages() {
         val progress = java.util.Collections.synchronizedList(ArrayList<Pair<Int, Int>>())
         val result = catalog(gme = { if (it.endsWith("d.gme")) RemoteGme(null, 5) else hdr })
-            .refresh { d, t -> progress += d to t }
+            .refresh("") { d, t -> progress += d to t }
         assertEquals(listOf("11", "21"), result.map { it.pageId })
         assertEquals(listOf("Cat A", "Cat B"), result.map { it.category })
         assertEquals("Eins 11111", result[0].title)
@@ -94,9 +94,9 @@ class CatalogTest {
 
     @Test fun listFailureFailsRefreshAndKeepsCache() {
         val c = catalog()
-        val first = c.refresh()
+        val first = c.refresh("")
         val failing = catalog(text = { if (it.contains("/21/contents")) throw IOException("boom") else fakeText(it) })
-        assertThrows(IOException::class.java) { failing.refresh() }
+        assertThrows(IOException::class.java) { failing.refresh("") }
         assertEquals(first, c.load())
     }
 
@@ -110,25 +110,25 @@ class CatalogTest {
                 else -> """{"body":["https:\/\/h\/f${u.substringAfter("pages/").substringBefore("/")}.gme"]}"""
             }
         }
-        assertEquals(10, Catalog(file, bigText, { hdr }).refresh().size)
+        assertEquals(10, Catalog(file, bigText, { hdr }).refresh("").size)
         val before = file.readText()
         val small = { u: String ->
             if (u.contains("/10/subpages")) """{"page.subpage":[${big.take(4).joinToString(",")}]}""" else bigText(u)
         }
-        assertThrows(CatalogStructureException::class.java) { Catalog(file, small, { hdr }).refresh() }
+        assertThrows(CatalogStructureException::class.java) { Catalog(file, small, { hdr }).refresh("") }
         assertEquals(before, file.readText())
         val half = { u: String ->
             if (u.contains("/10/subpages")) """{"page.subpage":[${big.take(5).joinToString(",")}]}""" else bigText(u)
         }
-        assertEquals(5, Catalog(file, half, { hdr }).refresh().size)
+        assertEquals(5, Catalog(file, half, { hdr }).refresh("").size)
         val empty = { u: String -> if (u.contains("/1779/")) """{"@count":"0"}""" else bigText(u) }
-        assertThrows(CatalogStructureException::class.java) { Catalog(tmp.root.resolve("new.json"), empty, { hdr }).refresh() }
+        assertThrows(CatalogStructureException::class.java) { Catalog(tmp.root.resolve("new.json"), empty, { hdr }).refresh("") }
     }
 
     @Test fun cacheRoundTripWithNulls() {
         val c = catalog()
         assertTrue(c.isStale())
-        c.refresh()
+        c.refresh("")
         assertTrue(!c.isStale())
         val entries = listOf(
             CatalogEntry("1", "T", listOf("12345"), "Cat", listOf(CatalogFile("u", "f.gme", null, null, null), CatalogFile("u2", "g.gme", 7, "20200101", 9))),
@@ -145,7 +145,7 @@ class CatalogTest {
         )
         assertEquals(entries, Catalog(file).load())
         // A refresh writes the same format and loads back equal.
-        val r = catalog("r.json").refresh()
+        val r = catalog("r.json").refresh("")
         assertEquals(r, catalog("r.json").load())
     }
 
@@ -160,7 +160,7 @@ class CatalogTest {
 
     @Test fun staleAfterSevenDays() {
         val c = catalog()
-        c.refresh()
+        c.refresh("")
         val now = System.currentTimeMillis()
         assertTrue(!c.isStale(now + 6L * 86_400_000))
         assertTrue(c.isStale(now + 8L * 86_400_000))
@@ -168,10 +168,10 @@ class CatalogTest {
 
     @Test fun headerFailureKeepsOldValuesAndTooManyFailuresThrow() {
         val c = catalog()
-        val first = c.refresh()
+        val first = c.refresh("")
         val flaky = catalog(gme = { throw IOException("x") })
         // 3 of 3 failed: more than 10 %.
-        assertThrows(IOException::class.java) { flaky.refresh() }
+        assertThrows(IOException::class.java) { flaky.refresh("") }
         assertEquals(first, c.load())
         // 1 of 20 failed: old values stay.
         val n = 20
@@ -183,8 +183,8 @@ class CatalogTest {
             }
         }
         val file = tmp.root.resolve("flaky.json")
-        Catalog(file, text, { hdr }).refresh()
-        val r = Catalog(file, text, { if (it.endsWith("f105.gme")) throw IOException("x") else RemoteGme(GmeHeader(9, "20250101"), 5) }).refresh()
+        Catalog(file, text, { hdr }).refresh("")
+        val r = Catalog(file, text, { if (it.endsWith("f105.gme")) throw IOException("x") else RemoteGme(GmeHeader(9, "20250101"), 5) }).refresh("")
         val kept = r.first { it.pageId == "105" }.files[0]
         assertEquals(45L, kept.productId)
         assertEquals(1000L, kept.size)
@@ -206,7 +206,7 @@ class CatalogTest {
                 else -> """{"body":["https:\/\/h\/x.gme"]}"""
             }
         }
-        assertEquals(listOf("11"), Catalog(tmp.root.resolve("cy.json"), text, { hdr }).refresh().map { it.pageId })
+        assertEquals(listOf("11"), Catalog(tmp.root.resolve("cy.json"), text, { hdr }).refresh("").map { it.pageId })
     }
 
     @Test fun samePageTwinsBecomeOneFile() {
@@ -214,7 +214,7 @@ class CatalogTest {
             if (u.contains("/1779/subpages")) """{"page.subpage":${sub("11", "audiopen® Audiodatei X 11111", false)}}"""
             else """{"body":["https:\/\/h\/a\/x.gme https:\/\/h\/b\/x.gme https:\/\/h\/b\/y.gme"]}"""
         }
-        val files = Catalog(tmp.root.resolve("tw.json"), text, { hdr }).refresh().single().files
+        val files = Catalog(tmp.root.resolve("tw.json"), text, { hdr }).refresh("").single().files
         assertEquals(listOf("https://h/a/x.gme", "https://h/b/y.gme"), files.map { it.url })
     }
 }

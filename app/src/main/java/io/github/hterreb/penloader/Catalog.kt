@@ -47,8 +47,8 @@ class Catalog(
     fun isStale(nowMillis: Long = System.currentTimeMillis()): Boolean =
         read() == null || nowMillis - cacheFile.lastModified() > STALE_MILLIS
 
-    /** Blocks. Crawls, saves and returns the catalog. On an exception the old cache is untouched. */
-    fun refresh(onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }): List<CatalogEntry> {
+    /** Blocks. Crawls the catalog at [address], saves and returns it. On an exception the old cache is untouched. */
+    fun refresh(address: String, onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }): List<CatalogEntry> {
         val oldEntries = load()
         val oldFiles = oldEntries.flatMap { it.files }.associateBy { it.url }
         val entries = crawl(oldFiles, onProgress)

@@ -224,7 +224,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         catalogProgress = 0 to 0
         viewModelScope.launch {
             try {
-                catalogEntries = withContext(Dispatchers.IO) { catalog.refresh { d, t -> catalogProgress = d to t } }
+                catalogEntries = withContext(Dispatchers.IO) { catalog.refresh("") { d, t -> catalogProgress = d to t } }
                 recompute()
             } catch (e: CancellationException) {
                 throw e
