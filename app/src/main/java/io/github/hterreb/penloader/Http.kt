@@ -9,6 +9,9 @@ import java.net.URL
 /** Live state of a .gme file on the server. [header] is null when the bytes are not a GME header. */
 data class RemoteGme(val header: GmeHeader?, val size: Long)
 
+/** An HTTP answer other than the expected one. [code] lets callers tell "not found" from a network failure. */
+class HttpStatusException(val code: Int, url: String) : IOException("HTTP $code for $url")
+
 // All functions block. Call them on Dispatchers.IO. All throw IOException on failure.
 
 private const val USER_AGENT = "PenLoader/1.0"
@@ -66,14 +69,16 @@ private fun readUpTo(input: InputStream, max: Int): ByteArray {
 fun httpGetText(url: String): String = withRetry {
     val c = open(url, mapOf("Accept-Encoding" to "identity"))
     try {
-        if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode} for $url")
+        if (c.responseCode != 200) throw HttpStatusException(c.responseCode, url)
         c.inputStream.use { String(it.readBytes(), Charsets.UTF_8) }
     } finally {
         c.disconnect()
     }
 }
 
-/** One `Range: bytes=0-127` request. The size comes from Content-Range. */
+private fun isGmeUrl(url: String) = url.substringBefore('#').substringBefore('?').endsWith(".gme", ignoreCase = true)
+
+/** One `Range: bytes=0-127` request. The size comes from Content-Range or Content-Length. Other file types have no header. */
 fun fetchRemoteGme(url: String): RemoteGme = withRetry {
     val c = open(url, mapOf("Range" to "bytes=0-${GME_HEADER_BYTES - 1}", "Accept-Encoding" to "identity"))
     try {
@@ -81,8 +86,9 @@ fun fetchRemoteGme(url: String): RemoteGme = withRetry {
             206 -> c.getHeaderField("Content-Range")?.let { Regex("/(\\d+)\\s*$").find(it) }
                 ?.groupValues?.get(1)?.toLongOrNull()
             200 -> c.getHeaderFieldLong("Content-Length", -1).takeIf { it >= 0 }
-            else -> throw IOException("HTTP ${c.responseCode} for $url")
+            else -> throw HttpStatusException(c.responseCode, url)
         } ?: throw IOException("No size known for $url")
+        if (!isGmeUrl(url)) return@withRetry RemoteGme(null, size)
         // On 200 the server ignored Range. Read only the first bytes, never the whole body.
         val bytes = c.inputStream.use { readUpTo(it, GME_HEADER_BYTES) }
         RemoteGme(parseGmeHeader(bytes), size)
@@ -92,7 +98,7 @@ fun fetchRemoteGme(url: String): RemoteGme = withRetry {
 }
 
 /**
- * Downloads to `dir/<filename>.part` and verifies byte count and magic (SPEC section 4, steps 1 and 2).
+ * Downloads to `dir/<filename>.part` and verifies byte count, and the magic for a .gme (SPEC section 4, steps 1 and 2).
  * On any failure it deletes the part file and throws. [onProgress] gets (bytes done, bytes total).
  * Returns the verified `.part` file.
  */
@@ -104,7 +110,7 @@ fun downloadGme(url: String, dir: File, filename: String, onProgress: (Long, Lon
     try {
         val c = open(url, mapOf("Accept-Encoding" to "identity"))
         try {
-            if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode} for $url")
+            if (c.responseCode != 200) throw HttpStatusException(c.responseCode, url)
             val total = c.getHeaderFieldLong("Content-Length", -1)
             if (total < 0) throw IOException("No Content-Length for $url")
             var done = 0L
@@ -124,9 +130,11 @@ fun downloadGme(url: String, dir: File, filename: String, onProgress: (Long, Lon
         } finally {
             c.disconnect()
         }
-        val head = part.inputStream().use { readUpTo(it, 0x21 + 9) }
-        if (head.size < 0x21 + 9 || String(head, 0x21, 9, Charsets.US_ASCII) != "CHOMPTECH") {
-            throw IOException("Not a GME file (bad magic)")
+        if (filename.endsWith(".gme", ignoreCase = true)) {
+            val head = part.inputStream().use { readUpTo(it, 0x21 + 9) }
+            if (head.size < 0x21 + 9 || String(head, 0x21, 9, Charsets.US_ASCII) != "CHOMPTECH") {
+                throw IOException("Not a GME file (bad magic)")
+            }
         }
         return part
     } catch (t: Throwable) {
