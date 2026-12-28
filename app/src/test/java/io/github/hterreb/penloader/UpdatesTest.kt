@@ -154,3 +154,22 @@ class UpdatesTest {
         }
     }
 }
+
+class UpdatesNoHeaderTest {
+    private fun cf(url: String, name: String, id: Long? = null) = CatalogFile(url, name, id, "20200101", 100)
+    private fun e(vararg f: CatalogFile) = CatalogEntry("1", "t", emptyList(), "c", f.toList())
+
+    @Test fun noHeaderMatchesByName() {
+        val en = e(cf("http://x/a.gme", "a.gme", 5))
+        assertEquals(Match.Found(en, en.files[0]), matchPenFile(PenFile("A.GME", 100, null), listOf(en)))
+    }
+
+    @Test fun noHeaderNoNameMatchIsNotInCatalog() =
+        assertEquals(Match.NotInCatalog, matchPenFile(PenFile("song.mp3", 100, null), listOf(e(cf("http://x/a.gme", "a.gme", 5)))))
+
+    @Test fun noHeaderSameSizeIsUpToDate() =
+        assertEquals(Status.UP_TO_DATE, decideStatus(PenFile("a.gme", 100, null), RemoteGme(GmeHeader(5, "20200101"), 100)))
+
+    @Test fun noHeaderOtherSizeIsUpdate() =
+        assertEquals(Status.UPDATE_AVAILABLE, decideStatus(PenFile("a.gme", 90, null), RemoteGme(GmeHeader(5, "20200101"), 100)))
+}

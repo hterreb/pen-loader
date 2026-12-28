@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.provider.OpenableColumns
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -17,7 +18,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,6 +30,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -79,6 +85,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.net.ConnectException
 import java.net.NoRouteToHostException
@@ -104,6 +111,22 @@ private fun errMsg(e: Throwable): String {
     return e.message ?: e.javaClass.simpleName
 }
 
+/** The message for files that the pen does not support. */
+internal fun refusedText(names: List<String>) =
+    "Not added: ${names.joinToString()}. Supported file types: ${PEN_EXTENSIONS.joinToString { ".$it" }}"
+
+/** The known catalogs whose name or note contains [query] (any case), in their given order. */
+internal fun filterCatalogs(all: List<CatalogSource>, query: String): List<CatalogSource> {
+    val q = query.trim()
+    return all.filter { q.isEmpty() || it.name.contains(q, ignoreCase = true) || it.note.contains(q, ignoreCase = true) }
+}
+
+/** A file that the user picked on the phone. */
+class Picked(val uri: Uri, val name: String)
+
+/** A pick that waits for the answer "replace files on the pen?". */
+class AddAsk(val files: List<Picked>, val clash: List<String>, val refused: List<String>)
+
 private fun mb(b: Long) = "%.0f MB".format(b / 1_000_000.0)
 private fun size(b: Long) = if (b >= 1_000_000_000L) "%.1f GB".format(b / 1_000_000_000.0) else mb(b)
 
@@ -111,6 +134,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val pen = Pen(app)
     private val catalog = Catalog(File(app.filesDir, "catalog.json"))
     private val cacheDir = app.cacheDir
+    private val resolver = app.contentResolver
 
     private companion object { val transferLock = Any() }
 
@@ -123,6 +147,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val checks = mutableStateMapOf<String, Check>()
     var op by mutableStateOf<Op?>(null)
     var catalogProgress by mutableStateOf<Pair<Int, Int>?>(null)
+    var catalogAddress by mutableStateOf<String?>(null) // null = the user has not chosen a catalog
+    var choosing by mutableStateOf(false) // shows the catalog choice although a catalog is loaded
+    var addAsk by mutableStateOf<AddAsk?>(null)
     var message by mutableStateOf<String?>(null)
     val busy get() = op != null
 
@@ -136,8 +163,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 synchronized(transferLock) { cacheDir.listFiles { f -> f.name.endsWith(".part") }?.forEach { it.delete() } }
             }
             catalogEntries = withContext(Dispatchers.IO) { catalog.load() }
+            catalogAddress = withContext(Dispatchers.IO) { catalog.address }
             recompute()
-            if (withContext(Dispatchers.IO) { catalog.isStale() }) refreshCatalog()
+            // No network access before the user has chosen a catalog.
+            catalogAddress?.let { if (withContext(Dispatchers.IO) { catalog.isStale() }) refreshCatalog(it) }
         }
     }
 
@@ -219,12 +248,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun refreshCatalog() {
+    /** Loads the catalog at [address]. A failure keeps the old catalog and its address. */
+    fun refreshCatalog(address: String) {
         if (catalogProgress != null) return
         catalogProgress = 0 to 0
         viewModelScope.launch {
             try {
-                catalogEntries = withContext(Dispatchers.IO) { catalog.refresh("") { d, t -> catalogProgress = d to t } }
+                catalogEntries = withContext(Dispatchers.IO) { catalog.refresh(address) { d, t -> catalogProgress = d to t } }
+                catalogAddress = address
+                choosing = false
+                checks.clear()
                 recompute()
             } catch (e: CancellationException) {
                 throw e
@@ -239,6 +272,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun checkUpdates() = launchOp("Checking for updates", cancellable = true) {
+        if (catalogAddress == null) { message = "Updates come from a catalog. Choose a catalog on the Search tab first."; return@launchOp }
         if (catalogEntries.isEmpty()) { message = "The catalog is not loaded yet. Use Refresh catalog."; return@launchOp }
         connect(true) // re-read the pen: the headers must be current (SPEC section 7, step 1)
         if (!connected) { message = "Pen not connected"; return@launchOp }
@@ -286,20 +320,102 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         setOp("${prefix}Downloading $penName")
         val f = downloadGme(url, cacheDir, catalogName, progress)
         try {
-            val remoteId = f.inputStream().use { ins ->
-                val b = ByteArray(GME_HEADER_BYTES); var n = 0
-                while (n < b.size) { val r = ins.read(b, n, b.size - n); if (r < 0) break; n += r }
-                b.copyOf(n)
-            }.let(::parseGmeHeader)?.productId
-            val onPenId = penFiles.firstOrNull { filenameKey(it.name) == filenameKey(penName) }?.header?.productId
-            if (remoteId != null && onPenId != null && remoteId != onPenId) {
-                throw IOException("$penName on the pen is a different book (product ID $onPenId) than the download (ID $remoteId). The pen was not changed.")
-            }
-            setOp("${prefix}Copying $penName to pen")
-            pen.install(f, penName, progress)
+            installChecked(f, penName, prefix)
         } finally {
             f.delete()
         }
+    }
+
+    /** Refuses a different book under the same name (by product ID), then copies [f] to the pen. */
+    private fun installChecked(f: File, penName: String, prefix: String) {
+        val newId = f.inputStream().use { ins ->
+            val b = ByteArray(GME_HEADER_BYTES); var n = 0
+            while (n < b.size) { val r = ins.read(b, n, b.size - n); if (r < 0) break; n += r }
+            b.copyOf(n)
+        }.let(::parseGmeHeader)?.productId
+        val onPenId = penFiles.firstOrNull { filenameKey(it.name) == filenameKey(penName) }?.header?.productId
+        if (newId != null && onPenId != null && newId != onPenId) {
+            throw IOException("$penName on the pen is a different book (product ID $onPenId) than the new file (ID $newId). The pen was not changed.")
+        }
+        setOp("${prefix}Copying $penName to pen")
+        pen.install(f, penName, progress)
+    }
+
+    private fun pickedName(uri: Uri): String =
+        (resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        } ?: uri.lastPathSegment ?: "").substringAfterLast('/')
+
+    /** Called with the files from the system picker. Refuses unsupported types and asks before replacing. */
+    fun addFiles(uris: List<Uri>) {
+        if (uris.isEmpty() || busy) return
+        viewModelScope.launch {
+            val picked = try {
+                withContext(Dispatchers.IO) { uris.map { Picked(it, pickedName(it)) } }
+            } catch (e: Exception) {
+                message = "Could not read the selected files: ${errMsg(e)}"; return@launch
+            }
+            val (good, bad) = picked.partition { isPenFile(it.name) }
+            val refused = bad.map { it.name }
+            if (good.isEmpty()) { message = refusedText(refused); return@launch }
+            val clash = good.map { it.name }.filter { n -> penFiles.any { filenameKey(it.name) == filenameKey(n) } }
+            if (clash.isEmpty()) startAdd(good, refused) else addAsk = AddAsk(good, clash, refused)
+        }
+    }
+
+    fun confirmAdd() {
+        val a = addAsk ?: return
+        addAsk = null
+        startAdd(a.files, a.refused)
+    }
+
+    fun cancelAdd() { addAsk = null }
+
+    /** Copy to the cache, space check, product ID check, copy to the pen, cache cleanup. Blocks. */
+    private fun addLocal(p: Picked, prefix: String) = synchronized(transferLock) {
+        val f = File(cacheDir, "add.part") // ".part" files are removed at the next start
+        try {
+            setOp("${prefix}Reading ${p.name}")
+            resolver.openInputStream(p.uri)?.use { ins ->
+                FileOutputStream(f).use { out ->
+                    val buf = ByteArray(256 * 1024)
+                    var done = 0L
+                    while (true) {
+                        val n = ins.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        done += n
+                        progress(done, 0)
+                    }
+                }
+            } ?: throw IOException("Cannot open ${p.name}")
+            val free = pen.freeBytes()
+            if (free != null && free < f.length()) {
+                throw IOException("Not enough space for ${p.name}: needs ${mb(f.length())}, free ${mb(free)}")
+            }
+            installChecked(f, p.name, prefix)
+        } finally {
+            f.delete()
+        }
+    }
+
+    private fun startAdd(files: List<Picked>, refused: List<String>) = launchOp("Adding", cancellable = true, reload = true) {
+        val failed = mutableListOf<String>()
+        var ok = 0
+        for ((i, p) in files.withIndex()) {
+            try {
+                withContext(Dispatchers.IO) { addLocal(p, if (files.size > 1) "(${i + 1} of ${files.size}) " else "") }
+                ok++
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (cancelled) { failed += "cancelled"; break }
+                failed += "${p.name} (${errMsg(e)})"
+                if (!withContext(Dispatchers.IO) { pen.isConnected() }) { failed += "pen disconnected, stopped"; break }
+            }
+        }
+        val result = if (failed.isEmpty()) "Added $ok of ${files.size} files" else "Added $ok of ${files.size}. Failed: ${failed.joinToString("; ")}"
+        message = if (refused.isEmpty()) result else "$result. ${refusedText(refused)}"
     }
 
     fun update(file: PenFile) = launchOp("Updating ${file.name}", cancellable = true, reload = true) {
@@ -357,12 +473,13 @@ class MainActivity : ComponentActivity() {
         setContent {
             PenLoaderTheme {
                 val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { vm.selectPen(it) }
+                val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { vm.addFiles(it) }
                 val keepOn = vm.op?.cancellable == true
                 LaunchedEffect(keepOn) {
                     if (keepOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 }
-                MainScreen(vm) { picker.launch(null) }
+                MainScreen(vm, onSelectPen = { picker.launch(null) }, onAddFiles = { filePicker.launch(arrayOf("*/*")) })
             }
         }
     }
@@ -404,17 +521,32 @@ fun PenLoaderTheme(content: @Composable () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(vm: MainViewModel, onSelectPen: () -> Unit) {
+fun MainScreen(vm: MainViewModel, onSelectPen: () -> Unit, onAddFiles: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(0) }
     var menu by remember { mutableStateOf(false) }
+    var about by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
     Scaffold(
         modifier = Modifier.imePadding(),
         topBar = {
             TopAppBar(title = { Text("Pen Loader") }, actions = {
                 TextButton(onClick = { menu = true }, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "More options" }) { Text("\u22EE") }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text("Refresh catalog") }, enabled = vm.catalogProgress == null, onClick = { menu = false; vm.refreshCatalog() })
+                    DropdownMenuItem(
+                        text = { Text("Refresh catalog") }, enabled = vm.catalogProgress == null && vm.catalogAddress != null,
+                        onClick = { menu = false; vm.catalogAddress?.let { vm.refreshCatalog(it) } },
+                    )
+                    DropdownMenuItem(text = { Text("Change catalog") }, enabled = vm.catalogProgress == null, onClick = { menu = false; vm.choosing = true; tab = 1 })
                     DropdownMenuItem(text = { Text("Select pen") }, enabled = !vm.busy, onClick = { menu = false; onSelectPen() })
+                    DropdownMenuItem(text = { Text("Privacy policy") }, onClick = {
+                        menu = false
+                        try {
+                            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_URL)))
+                        } catch (e: Exception) {
+                            vm.message = "No browser found. The privacy policy is at $PRIVACY_URL"
+                        }
+                    })
+                    DropdownMenuItem(text = { Text("About") }, onClick = { menu = false; about = true })
                 }
             })
         },
@@ -455,10 +587,36 @@ fun MainScreen(vm: MainViewModel, onSelectPen: () -> Unit) {
                     else LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
             }
-            if (tab == 0) PenScreen(vm, onSelectPen) else SearchScreen(vm, onSelectPen)
+            if (tab == 0) PenScreen(vm, onSelectPen, onAddFiles) else SearchScreen(vm, onSelectPen)
         }
     }
+    vm.addAsk?.let { a ->
+        AlertDialog(
+            onDismissRequest = { vm.cancelAdd() },
+            title = { Text("Replace files on the pen?") },
+            text = { Text("These files are already on the pen and will be replaced: ${a.clash.joinToString()}") },
+            confirmButton = { TextButton(onClick = { vm.confirmAdd() }, enabled = !vm.busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Replace") } },
+            dismissButton = { TextButton(onClick = { vm.cancelAdd() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") } },
+        )
+    }
+    if (about) {
+        val version = remember { try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName } catch (e: Exception) { null } ?: "" }
+        AlertDialog(
+            onDismissRequest = { about = false },
+            title = { Text("About Pen Loader") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Version $version")
+                    Text("Developer: Chaser Studios Lutz Berreth")
+                    Text("Pen Loader is an independent app. It is not affiliated with any pen maker or publisher. Files from a catalog come from the servers of that catalog.")
+                }
+            },
+            confirmButton = { TextButton(onClick = { about = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("OK") } },
+        )
+    }
 }
+
+private const val PRIVACY_URL = "https://hterreb.github.io/pen-loader/privacy.html"
 
 @Composable
 fun Badge(text: String, error: Boolean = false, good: Boolean = false) {
@@ -486,7 +644,8 @@ fun NotConnectedBanner(vm: MainViewModel, onSelectPen: () -> Unit) {
 }
 
 @Composable
-fun PenScreen(vm: MainViewModel, onSelectPen: () -> Unit) {
+@OptIn(ExperimentalLayoutApi::class)
+fun PenScreen(vm: MainViewModel, onSelectPen: () -> Unit, onAddFiles: () -> Unit) {
     var toDelete by remember { mutableStateOf<PenFile?>(null) }
     val updatable = vm.penFiles.count { vm.checks[it.name]?.status == Status.UPDATE_AVAILABLE }
     LazyColumn(Modifier.fillMaxSize()) {
@@ -498,7 +657,8 @@ fun PenScreen(vm: MainViewModel, onSelectPen: () -> Unit) {
             )
         }
         item(key = "buttons") {
-            Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onAddFiles, enabled = vm.connected && !vm.busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Add files") }
                 Button(onClick = { vm.checkUpdates() }, enabled = vm.connected && !vm.busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Check for updates") }
                 Button(onClick = { vm.updateAll() }, enabled = vm.connected && !vm.busy && updatable > 0, modifier = Modifier.heightIn(min = 48.dp)) { Text("Update all ($updatable)") }
             }
@@ -514,6 +674,7 @@ fun PenScreen(vm: MainViewModel, onSelectPen: () -> Unit) {
                     when {
                         chk?.error != null -> Badge("Check failed: ${chk.error}", error = true)
                         chk?.status != null -> Badge(chk.status.label, error = chk.status == Status.NAME_ID_MISMATCH || chk.status == Status.SEVERAL_MATCHES, good = chk.status == Status.UP_TO_DATE)
+                        vm.catalogAddress == null -> {} // no catalog chosen: no status
                         m is Match.NotInCatalog -> Badge(Status.NOT_IN_CATALOG.label)
                         m is Match.NameIdMismatch -> Badge(Status.NAME_ID_MISMATCH.label, error = true)
                         m is Match.SeveralMatches -> Badge(Status.SEVERAL_MATCHES.label, error = true)
@@ -545,7 +706,46 @@ fun PenScreen(vm: MainViewModel, onSelectPen: () -> Unit) {
 }
 
 @Composable
+fun CatalogRow(title: String, note: String?, enabled: Boolean, onClick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        if (!note.isNullOrBlank()) Text(note, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** The catalog choice: a text field, the known catalogs filtered by it, and a row for a typed address. */
+@Composable
+fun CatalogChooser(vm: MainViewModel) {
+    var text by rememberSaveable { mutableStateOf("") }
+    val known = filterCatalogs(KNOWN_CATALOGS, text)
+    val typed = if (text.isBlank()) null else normalizeAddress(text)?.takeIf { '.' in it }
+    val free = vm.catalogProgress == null
+    LazyColumn(Modifier.fillMaxSize()) {
+        item(key = "intro") {
+            Text(
+                "Choose a catalog to search for audio files. Nothing is loaded from the network before you choose.",
+                Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+        }
+        item(key = "field") {
+            OutlinedTextField(
+                value = text, onValueChange = { text = it }, singleLine = true,
+                label = { Text("Catalog address or name") },
+                modifier = Modifier.fillMaxWidth().padding(8.dp),
+            )
+        }
+        if (typed != null) item(key = "typed") { CatalogRow("Use $typed", null, free) { vm.refreshCatalog(typed) } }
+        items(known, key = { it.address }) { c -> CatalogRow(c.name, c.note, free) { vm.refreshCatalog(c.address) } }
+        if (typed == null && known.isEmpty()) item(key = "none") { Text("No catalog found. Type the web address of a catalog.", Modifier.padding(12.dp)) }
+        if (vm.catalogAddress != null) item(key = "keep") {
+            TextButton(onClick = { vm.choosing = false }, modifier = Modifier.padding(horizontal = 4.dp).heightIn(min = 48.dp)) { Text("Keep the current catalog") }
+        }
+    }
+}
+
+@Composable
 fun SearchScreen(vm: MainViewModel, onSelectPen: () -> Unit) {
+    if (vm.catalogAddress == null || vm.choosing) { CatalogChooser(vm); return }
     var query by rememberSaveable { mutableStateOf("") }
     val all = remember(query, vm.catalogEntries) { if (query.isBlank()) emptyList() else searchCatalog(vm.catalogEntries, query) }
     val results = all.take(100)
@@ -558,7 +758,7 @@ fun SearchScreen(vm: MainViewModel, onSelectPen: () -> Unit) {
         LazyColumn(Modifier.fillMaxSize()) {
             if (!vm.connected) item(key = "banner") { NotConnectedBanner(vm, onSelectPen) }
             if (vm.catalogEntries.isEmpty()) item(key = "empty") {
-                Text("The catalog is not loaded. Use the menu: Refresh catalog.", Modifier.padding(12.dp))
+                Text("The catalog is empty. Use the menu: Refresh catalog.", Modifier.padding(12.dp))
             } else if (query.isNotBlank() && results.isEmpty()) item(key = "none") { Text("No results", Modifier.padding(12.dp)) }
             if (all.size > 100) item(key = "cut") { Text("First 100 of ${all.size} results", Modifier.padding(horizontal = 12.dp)) }
             items(results, key = { it.pageId }) { e ->

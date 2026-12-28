@@ -15,8 +15,12 @@ import java.text.Normalizer
 import java.util.Locale
 import java.util.concurrent.CancellationException
 
-/** A `*.gme` file in the pen root. [header] is null when the first 128 bytes are not a GME header. */
+/** A file of a supported type in the pen root. [header] is null when the first 128 bytes are not a GME header. */
 data class PenFile(val name: String, val size: Long, val header: GmeHeader?)
+
+/** True for `<name>.<ext>.tmp` with a supported ext: the temporary copy of an interrupted install. */
+internal fun isLeftover(name: String): Boolean =
+    name.lowercase(Locale.ROOT).endsWith(".tmp") && isPenFile(name.dropLast(4))
 
 /** All pen access goes through the Storage Access Framework. All functions block; failures throw IOException. */
 class Pen(private val context: Context) {
@@ -99,7 +103,7 @@ class Pen(private val context: Context) {
     }
 
     /**
-     * Deletes `*.gme.tmp` files that an interrupted copy left in the root. Call it on each connect.
+     * Deletes `*.<ext>.tmp` files that an interrupted copy left in the root. Call it on each connect.
      * One exception: a verified copy whose rename is pending (the old file is already deleted) is renamed, not deleted.
      */
     fun deleteLeftovers(): Unit = synchronized(LOCK) { deleteLeftoversLocked() }
@@ -110,7 +114,7 @@ class Pen(private val context: Context) {
         val list = children(tree)
         val failed = ArrayList<String>()
         for (c in list) {
-            if (c.isDir || !c.name.lowercase(Locale.ROOT).endsWith(".gme.tmp")) continue
+            if (c.isDir || !isLeftover(c.name)) continue
             try {
                 val target = c.name.dropLast(4)
                 if (pending != null && norm(pending[0]) == norm(c.name) && pending[1].toLongOrNull() == c.size &&
@@ -155,7 +159,7 @@ class Pen(private val context: Context) {
     fun list(): List<PenFile> {
         val tree = treeUri()
         return children(tree)
-            .filter { !it.isDir && it.name.lowercase(Locale.ROOT).endsWith(".gme") }
+            .filter { !it.isDir && isPenFile(it.name) }
             .map { PenFile(it.name, it.size, readHeader(tree, it)) }
     }
 
@@ -175,11 +179,12 @@ class Pen(private val context: Context) {
         null
     }
 
-    /** Copies [source] to `<name>.tmp`, checks the size, then replaces `<name>` (SPEC section 4, steps 3 and 4). */
+    /** [name] must pass isPenFile. Copies [source] to `<name>.tmp`, checks the size, then replaces `<name>` (SPEC section 4, steps 3 and 4). */
     fun install(source: File, name: String, onProgress: (Long, Long) -> Unit): Unit =
         synchronized(LOCK) { installLocked(source, name, onProgress) }
 
     private fun installLocked(source: File, name: String, onProgress: (Long, Long) -> Unit) {
+        if (!isPenFile(name)) throw IOException("\"$name\" is not a supported file type. Nothing was changed.")
         val tree = treeUri()
         val root = rootUri(tree)
         val total = source.length()
