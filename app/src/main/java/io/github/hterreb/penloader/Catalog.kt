@@ -260,11 +260,11 @@ internal fun unwrapSafeLink(url: String): String {
     return URLDecoder.decode(wrapped.substring(4), "UTF-8")
 }
 
-/** URL basename, percent-decoded as UTF-8 (a literal + stays +), NFC. */
+/** URL basename, percent-decoded as UTF-8 (a literal + stays +), NFC. It never holds a slash, also not from %2F: it becomes a file name. */
 internal fun filenameFromUrl(url: String): String {
     val base = url.substringBefore('#').substringBefore('?').substringAfterLast('/')
     val decoded = try { URLDecoder.decode(base.replace("+", "%2B"), "UTF-8") } catch (e: IllegalArgumentException) { base }
-    return Normalizer.normalize(decoded, Normalizer.Form.NFC)
+    return Normalizer.normalize(decoded.substringAfterLast('/'), Normalizer.Form.NFC)
 }
 
 private fun toJson(entries: List<CatalogEntry>) = JSONArray().apply {

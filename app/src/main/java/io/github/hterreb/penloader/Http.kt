@@ -14,7 +14,7 @@ class HttpStatusException(val code: Int, url: String) : IOException("HTTP $code 
 
 // All functions block. Call them on Dispatchers.IO. All throw IOException on failure.
 
-private const val USER_AGENT = "PenLoader/1.0"
+private const val USER_AGENT = "PenLoader/1.2"
 private const val TIMEOUT_MS = 30_000
 private const val MAX_REDIRECTS = 5
 

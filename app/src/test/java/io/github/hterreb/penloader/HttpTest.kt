@@ -72,7 +72,7 @@ class HttpTest {
 
     @Test fun getTextAndUserAgent() {
         assertEquals("Gr\u00fc\u00dfe", httpGetText("$base/text"))
-        assertEquals("PenLoader/1.0", userAgents.last())
+        assertEquals("PenLoader/1.2", userAgents.last())
     }
 
     @Test fun getText404Throws() {

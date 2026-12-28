@@ -44,6 +44,7 @@ class CatalogTest {
     @Test fun filenameDecoding() {
         assertEquals("WWW Weltatlas.gme", filenameFromUrl("https://cdn.x.de/p/WWW%20Weltatlas.gme?v=1"))
         assertEquals("a+b.gme", filenameFromUrl("https://cdn.x.de/a+b.gme"))
+        assertEquals("evil.gme", filenameFromUrl("https://cdn.x.de/..%2F..%2Fevil.gme"))
         val nfc = "Gro\u00dfer B\u00e4r.gme"
         assertEquals(nfc, filenameFromUrl("https://cdn.x.de/Gro%C3%9Fer%20Ba%CC%88r.gme"))
         assertEquals(filenameKey(nfc), filenameKey("GRO\u00dfER BA\u0308R.GME"))
