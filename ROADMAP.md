@@ -1,6 +1,6 @@
 # Pen Loader: roadmap
 
-> summary: Build plan for Pen Loader (SPEC.md). It lists the tasks T0 to T8, the files each task owns,
+> summary: Build plan for Pen Loader (SPEC.md). It lists the tasks T0 to T14, the files each task owns,
 > the dependencies, the done criteria and the current status. The Kotlin signatures in
 > `app/src/main/java/io/github/hterreb/penloader/` are the contract between the tasks.
 
@@ -17,15 +17,22 @@
 | T6 | Integration and end-to-end test on emulators (API 29 and a current API) | fixes in all files | T0 to T5 | done |
 | T7 | Independent review against the spec, README, signed APK | `README.md`, fixes | T6 | done |
 | T8 | Test with the real pen on the S24 Ultra (Android 17) | `ROADMAP.md`, fixes | T7 | in progress |
+| T9 | Remove brand names from the files and the git history | all files | - | done |
+| T10 | Find public catalogs for audio pens | `Catalogs.kt` (data) | - | in progress |
+| T11 | Catalog by address: the user types an address or taps a known catalog | `Catalog.kt`, `Catalogs.kt`, `Http.kt`, their tests | T9 | in progress |
+| T12 | Generic app: copy files from the phone, more file types, catalog screen, privacy link, app ID `com.ainabler.penloader` | `MainActivity.kt`, `Pen.kt`, `Updates.kt`, `Gme.kt`, their tests, manifest, `app/build.gradle.kts` | T9 | in progress |
+| T13 | Store material: listing text (English, German), icon, feature graphic, screenshots, privacy policy page | `store/`, `docs/`, `README.md`, `SPEC.md` | T9 | in progress |
+| T14 | Publish on Google Play: developer account "Chaser Studios Lutz Berreth" (organization, D-U-N-S) | Play Console | T10 to T13 | waiting |
 
 T0 to T5 run in parallel. Each task has its own git worktree and branch. The operator merges into `main`.
 
 ## Rules for all tasks
 
 1. Edit only the files that your task owns. If a signature in the contract must change, report it. Do not change it silently.
-2. Use only Compose, `androidx.documentfile` and the Android/Java standard library. Tests can use JUnit 4 and `org.json:json`.
+2. Use only Compose and the Android/Java standard library. Tests can use JUnit 4 and `org.json:json`.
 3. The UI text is English, as in the spec.
-4. Do not use "audiopen" in the app name, the icon or the User-Agent.
+4. Do not use the brand name of a pen or a publisher in the code, the docs, the store listing, the app name, the icon or the User-Agent.
+   One exception: the list of known catalogs in `Catalogs.kt` names the publisher of each catalog, so that the user can choose.
 5. A task is done when the project compiles, its tests pass and its commit is on its branch.
 
 ## Test status (2026-12-27)
@@ -47,11 +54,23 @@ Test these on the S24 Ultra first.
 
 ## T8: test with the real pen
 
-Version 1.0 is installed on the S24 Ultra and it works with the pen (2026-12-28). Version 1.1 shows "Not in catalog" in grey, not in red. The emulator tests did not include Android 17.
+Version 1.0 is installed on the S24 Ultra and it works with the pen (2026-12-28). The emulator tests did not include Android 17.
 
-1. Select the root folder of the pen. Done: the picker accepts it.
-2. Count the files in the pen list. Done: 27 files. SPEC section 9 is corrected.
-3. Unplug the pen and plug it in again. The app must find the pen and not ask for the folder again.
-4. Do the manual tests 2 to 6 in SPEC section 9. Tests 2 and 4 are done, 3, 5 and 6 are open. `WN.gme` gets "Not in catalog".
-5. Repeat the manual tests 1 and 2 on a phone with Android 10 to 13.
-6. Write the results in the "Real pen" column above.
+Done: the picker accepts the root folder of the pen. The pen list shows 27 files. The manual tests 1, 2 and 4 passed.
+`WN.gme` gets "Not in catalog".
+
+Open items:
+
+1. Unplug the pen and plug it in again. The app must find the pen and not ask for the folder again.
+2. Test 3: delete `Weltkarte.gme`, add it again from search, and play it with the pen.
+3. Test 5: unplug the pen during a copy, then connect it again. The old files must play.
+4. Test 6: airplane mode. Search must work, and a download must show an error.
+5. Do the manual tests 1 and 2 on a phone with Android 10 to 13.
+
+## T14: publish on Google Play
+
+1. Sign in to the Play Console with the organization account (owner).
+2. Create the app "Pen Loader" with the ID `com.ainabler.penloader`. The ID cannot change after the first upload.
+3. Fill in the store listing, the privacy policy address, the data safety form, the content rating, the target audience and the other declarations.
+4. Upload the signed app bundle (AAB) to the internal test track. Install it from Google Play on the S24 Ultra and test it with the pen.
+5. Send the production release to review. Google decides about the release.
