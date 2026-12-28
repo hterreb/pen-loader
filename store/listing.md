@@ -3,6 +3,7 @@
 > summary: Store listing text for Pen Loader in en-US (default) and de-DE: app name, short description and full
 > description with character counts. Counts come from `python3 store/check_listing.py`, which reads this file.
 > No pen or publisher brand names. Limits: name 30, short 80, full 4000.
+> The last section lists the phone screenshots in `store/screenshots/` with alt text (en, de).
 
 ## en-US (default)
 
@@ -101,3 +102,16 @@ DATENSCHUTZ
 HINWEISE
 Pen Loader ist eine unabhängige App. Sie stammt nicht von einem Stifthersteller oder Verlag und ist mit keinem verbunden. Die App enthält keine Audiodateien. Die App hat keine Liste von Katalogen. Der Katalog ist eine öffentliche Webseite, die Sie wählen, und die Dateien kommen von deren Servern. Sie sind für die Dateien verantwortlich, die Sie kopieren. Nutzen Sie nur Dateien, für die Sie die Rechte haben. Das Kopieren einer großen Datei kann mehrere Minuten dauern: Lassen Sie die App offen und den Bildschirm an.
 ```
+
+## Phone screenshots (`store/screenshots/`)
+
+1080 x 1920 px, PNG, no alpha, Android 16 emulator, demo mode status bar. All file names and titles are invented. The images show the app with its English UI. Use the same images for en-US and de-DE.
+
+| File | Shows | Alt text (en) | Alt text (de) |
+|---|---|---|---|
+| `01-pen-update-check.png` | Pen tab after "Check for updates": three files "Up to date", one "Update available" with an "Update" button | The pen's file list with an Up to date badge on three files and an Update available badge on one file | Die Dateiliste des Stifts: drei Dateien mit Hinweis "Up to date", eine mit "Update available" |
+| `02-search-add-to-pen.png` | Search tab with results: one file "On pen", two files with an "Add to pen" button and the size | Search results with an Add to pen button and the file size for each file that is not on the pen yet | Suchergebnisse mit der Schaltfläche "Add to pen" und der Dateigröße für Dateien, die noch nicht auf dem Stift sind |
+| `03-copy-in-progress.png` | A download in progress: "Downloading Ocean Friends.gme: 8 of 25 MB" with progress bar and Cancel | A file copy in progress, with a progress bar and a Cancel button | Ein laufender Kopiervorgang mit Fortschrittsbalken und Schaltfläche "Cancel" |
+| `04-files-added-from-phone.png` | Pen tab after "Added 3 of 3 files": audio files from the phone (ogg, mp3) on the pen | Three audio files from the phone were added to the pen | Drei Audiodateien vom Handy wurden auf den Stift kopiert |
+| `05-catalog-chooser.png` | Catalog choice: text field "Search the web or enter an address" and the button "Search the web" with the privacy note | The catalog choice with a field for a web address or a web search and a note about the search engine | Die Katalogauswahl mit Feld für Webadresse oder Websuche und Hinweis zur Suchmaschine |
+| `06-pen-dark.png` | Same as image 1 in the dark theme | The pen's file list in the dark theme | Die Dateiliste des Stifts im dunklen Design |
