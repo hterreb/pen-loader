@@ -25,6 +25,7 @@
 | T14 | Publish on Google Play: developer account "Chaser Studios Lutz Berreth" (organization, D-U-N-S) | Play Console | T10 to T13, T15 | in progress |
 | T15 | Find a catalog with a web search. No catalog list in the code. Read one page at a time, at most one every 5 seconds | app, docs, `store/` | T11, T12 | done: 103 tests, search and download tested on the emulator |
 | T16 | Independent review before the release, and fixes | app, tests, docs, `store/` | T15 | done: 107 tests, lint passes, fixes tested on the Android 16 emulator |
+| T17 | Declare the trader status in the Play Console (owner) | Play Console | - | open, needed before the release |
 
 T0 to T5 run in parallel. Each task has its own git worktree and branch. The operator merges into `main`.
 
@@ -73,7 +74,7 @@ Open items:
 
 1. Change the developer account from personal to organization. Google has these conditions, in this order:
    1. The organization has a website, and the owner has verified it in the Google Search Console. Done: https://chaser.page.
-   2. The trader status is declared (owner).
+   2. The trader status is declared (owner). Open, see T17.
    3. A payments profile for the organization exists, with the D-U-N-S number. Done on 2026-12-28. The owner uploaded the documents. Google reviews them since 2026-12-29. This can take some days.
    4. After the change, wait 72 hours before you submit a new app.
    Google Play then shows the name, the address, the phone number and the e-mail address of the organization. The change cannot be undone.
