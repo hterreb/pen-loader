@@ -22,7 +22,7 @@
 | T11 | Catalog by address | `Catalog.kt`, `Catalogs.kt`, `Http.kt`, their tests | T9 | done |
 | T12 | Generic app: copy files from the phone, more file types, catalog screen, privacy link, app ID `page.chaser.penloader` | `MainActivity.kt`, `Pen.kt`, `Updates.kt`, `Gme.kt`, their tests, manifest, `app/build.gradle.kts` | T9 | done |
 | T13 | Store material: listing text (English, German), icon, feature graphic, screenshots, privacy policy page | `store/`, `docs/`, `README.md`, `SPEC.md` | T9 | texts, graphics and policy done, screenshots open |
-| T14 | Publish on Google Play: developer account "Chaser Studios Lutz Berreth" (organization, D-U-N-S) | Play Console | T10 to T13, T15 | waiting |
+| T14 | Publish on Google Play: developer account "Chaser Studios Lutz Berreth" (organization, D-U-N-S) | Play Console | T10 to T13, T15 | in progress |
 | T15 | Find a catalog with a web search. No catalog list in the code. Read one page at a time, at most one every 5 seconds | app, docs, `store/` | T11, T12 | done: 103 tests, search and download tested on the emulator |
 
 T0 to T5 run in parallel. Each task has its own git worktree and branch. The operator merges into `main`.
@@ -71,9 +71,9 @@ Open items:
 ## T14: publish on Google Play
 
 1. Change the developer account from personal to organization. Google has these conditions, in this order:
-   1. The organization has a website, and the owner has verified it in the Google Search Console.
+   1. The organization has a website, and the owner has verified it in the Google Search Console. Done: https://chaser.page.
    2. The trader status is declared (owner).
-   3. A payments profile for the organization exists, with the D-U-N-S number, and Google has verified it (owner).
+   3. A payments profile for the organization exists, with the D-U-N-S number. Done on 2026-12-28. Google verifies it with a business document and an official ID (owner).
    4. After the change, wait 72 hours before you submit a new app.
    Google Play then shows the name, the address, the phone number and the e-mail address of the organization. The change cannot be undone.
 2. Create the app "Pen Loader" with the ID `page.chaser.penloader`. The ID cannot change after the first upload.
