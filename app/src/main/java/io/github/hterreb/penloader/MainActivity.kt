@@ -235,6 +235,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * Waits until no operation runs. For the answer of a system picker: it arrives together with onResume, whose pen
+     * check would make [launchOp] drop the choice of the user.
+     */
+    private suspend fun idle() { while (op != null) delay(50) }
+
     fun cancel() { cancelled = true }
 
     override fun onCleared() { cancelled = true }
@@ -265,11 +271,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun selectPen(uri: Uri?) {
         if (uri == null) { message = "No pen selected"; return }
-        launchOp("Connecting to pen") {
-            withContext(Dispatchers.IO) { pen.select(uri) }
-            checks.clear()
-            connect(true)
-            if (!connected) message = "The selected folder is not usable as a pen"
+        viewModelScope.launch {
+            idle()
+            launchOp("Connecting to pen") {
+                withContext(Dispatchers.IO) { pen.select(uri) }
+                checks.clear()
+                connect(true)
+                if (!connected) message = "The selected folder is not usable as a pen"
+            }
         }
     }
 
@@ -431,7 +440,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Called with the files from the system picker. Refuses unsupported types and asks before replacing. */
     fun addFiles(uris: List<Uri>) {
-        if (uris.isEmpty() || busy) return
+        if (uris.isEmpty()) return
         viewModelScope.launch {
             val picked = try {
                 withContext(Dispatchers.IO) { uris.map { Picked(it, pickedName(it)) } }
@@ -441,6 +450,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val (good, bad) = picked.partition { isPenFile(it.name) }
             val refused = bad.map { it.name }
             if (good.isEmpty()) { message = refusedText(refused); return@launch }
+            idle() // from here to startAdd nothing suspends, and the pen list is current
             val clash = good.map { it.name }.filter { n -> penFiles.any { filenameKey(it.name) == filenameKey(n) } }
             if (clash.isEmpty()) startAdd(good, refused) else addAsk = AddAsk(good, clash, refused)
         }

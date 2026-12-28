@@ -21,7 +21,7 @@
 | T10 | Find public catalogs for audio pens | - | - | done: only 3 of 14 publishers have a public file list |
 | T11 | Catalog by address | `Catalog.kt`, `Catalogs.kt`, `Http.kt`, their tests | T9 | done |
 | T12 | Generic app: copy files from the phone, more file types, catalog screen, privacy link, app ID `page.chaser.penloader` | `MainActivity.kt`, `Pen.kt`, `Updates.kt`, `Gme.kt`, their tests, manifest, `app/build.gradle.kts` | T9 | done |
-| T13 | Store material: listing text (English, German), icon, feature graphic, screenshots, privacy policy page | `store/`, `docs/`, `README.md`, `SPEC.md` | T9 | texts, graphics and policy done, screenshots open |
+| T13 | Store material: listing text (English, German), icon, feature graphic, screenshots, privacy policy page | `store/`, `docs/`, `README.md`, `SPEC.md` | T9 | done |
 | T14 | Publish on Google Play: developer account "Chaser Studios Lutz Berreth" (organization, D-U-N-S) | Play Console | T10 to T13, T15 | in progress |
 | T15 | Find a catalog with a web search. No catalog list in the code. Read one page at a time, at most one every 5 seconds | app, docs, `store/` | T11, T12 | done: 103 tests, search and download tested on the emulator |
 | T16 | Independent review before the release, and fixes | app, tests, docs, `store/` | T15 | done: 107 tests, lint passes, fixes not yet tested on a device |
