@@ -1,6 +1,6 @@
 # Pen Loader: roadmap
 
-> summary: Build plan for Pen Loader (SPEC.md). It lists the tasks T0 to T14, the files each task owns,
+> summary: Build plan for Pen Loader (SPEC.md). It lists the tasks T0 to T15, the files each task owns,
 > the dependencies, the done criteria and the current status. The Kotlin signatures in
 > `app/src/main/java/io/github/hterreb/penloader/` are the contract between the tasks.
 
@@ -18,11 +18,12 @@
 | T7 | Independent review against the spec, README, signed APK | `README.md`, fixes | T6 | done |
 | T8 | Test with the real pen on the S24 Ultra (Android 17) | `ROADMAP.md`, fixes | T7 | in progress |
 | T9 | Remove brand names from the files and the git history | all files | - | done |
-| T10 | Find public catalogs for audio pens | `Catalogs.kt` (data) | - | in progress |
-| T11 | Catalog by address: the user types an address or taps a known catalog | `Catalog.kt`, `Catalogs.kt`, `Http.kt`, their tests | T9 | in progress |
-| T12 | Generic app: copy files from the phone, more file types, catalog screen, privacy link, app ID `page.chaser.penloader` | `MainActivity.kt`, `Pen.kt`, `Updates.kt`, `Gme.kt`, their tests, manifest, `app/build.gradle.kts` | T9 | in progress |
-| T13 | Store material: listing text (English, German), icon, feature graphic, screenshots, privacy policy page | `store/`, `docs/`, `README.md`, `SPEC.md` | T9 | in progress |
-| T14 | Publish on Google Play: developer account "Chaser Studios Lutz Berreth" (organization, D-U-N-S) | Play Console | T10 to T13 | waiting |
+| T10 | Find public catalogs for audio pens | - | - | done: only 3 of 14 publishers have a public file list |
+| T11 | Catalog by address | `Catalog.kt`, `Catalogs.kt`, `Http.kt`, their tests | T9 | done |
+| T12 | Generic app: copy files from the phone, more file types, catalog screen, privacy link, app ID `page.chaser.penloader` | `MainActivity.kt`, `Pen.kt`, `Updates.kt`, `Gme.kt`, their tests, manifest, `app/build.gradle.kts` | T9 | done |
+| T13 | Store material: listing text (English, German), icon, feature graphic, screenshots, privacy policy page | `store/`, `docs/`, `README.md`, `SPEC.md` | T9 | texts, graphics and policy done, screenshots open |
+| T14 | Publish on Google Play: developer account "Chaser Studios Lutz Berreth" (organization, D-U-N-S) | Play Console | T10 to T13, T15 | waiting |
+| T15 | Find a catalog with a web search. No catalog list in the code. Read one page at a time, at most one every 5 seconds | app, docs, `store/` | T11, T12 | in progress |
 
 T0 to T5 run in parallel. Each task has its own git worktree and branch. The operator merges into `main`.
 
@@ -32,7 +33,6 @@ T0 to T5 run in parallel. Each task has its own git worktree and branch. The ope
 2. Use only Compose and the Android/Java standard library. Tests can use JUnit 4 and `org.json:json`.
 3. The UI text is English, as in the spec.
 4. Do not use the brand name of a pen or a publisher in the code, the docs, the store listing, the app name, the icon or the User-Agent.
-   One exception: the list of known catalogs in `Catalogs.kt` names the publisher of each catalog, so that the user can choose.
 5. A task is done when the project compiles, its tests pass and its commit is on its branch.
 
 ## Test status (2026-12-27)
@@ -69,7 +69,12 @@ Open items:
 
 ## T14: publish on Google Play
 
-1. Sign in to the Play Console with the organization account (owner).
+1. Change the developer account from personal to organization. Google has these conditions, in this order:
+   1. The organization has a website, and the owner has verified it in the Google Search Console.
+   2. The trader status is declared (owner).
+   3. A payments profile for the organization exists, with the D-U-N-S number, and Google has verified it (owner).
+   4. After the change, wait 72 hours before you submit a new app.
+   Google Play then shows the name, the address, the phone number and the e-mail address of the organization. The change cannot be undone.
 2. Create the app "Pen Loader" with the ID `page.chaser.penloader`. The ID cannot change after the first upload.
 3. Fill in the store listing, the privacy policy address, the data safety form, the content rating, the target audience and the other declarations.
 4. Upload the signed app bundle (AAB) to the internal test track. Install it from Google Play on the S24 Ultra and test it with the pen.
