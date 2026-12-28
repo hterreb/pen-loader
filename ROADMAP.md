@@ -1,6 +1,6 @@
 # Pen Loader: roadmap
 
-> summary: Build plan for Pen Loader (SPEC.md). It lists the tasks T0 to T15, the files each task owns,
+> summary: Build plan for Pen Loader (SPEC.md). It lists the tasks T0 to T16, the files each task owns,
 > the dependencies, the done criteria and the current status. The Kotlin signatures in
 > `app/src/main/java/io/github/hterreb/penloader/` are the contract between the tasks.
 
@@ -24,6 +24,7 @@
 | T13 | Store material: listing text (English, German), icon, feature graphic, screenshots, privacy policy page | `store/`, `docs/`, `README.md`, `SPEC.md` | T9 | texts, graphics and policy done, screenshots open |
 | T14 | Publish on Google Play: developer account "Chaser Studios Lutz Berreth" (organization, D-U-N-S) | Play Console | T10 to T13, T15 | in progress |
 | T15 | Find a catalog with a web search. No catalog list in the code. Read one page at a time, at most one every 5 seconds | app, docs, `store/` | T11, T12 | done: 103 tests, search and download tested on the emulator |
+| T16 | Independent review before the release, and fixes | app, tests, docs, `store/` | T15 | done: 107 tests, lint passes, fixes not yet tested on a device |
 
 T0 to T5 run in parallel. Each task has its own git worktree and branch. The operator merges into `main`.
 
