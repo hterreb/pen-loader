@@ -1,42 +1,57 @@
 # Pen Loader
 
-> summary: Pen Loader is a private Android app. It searches the German audio catalog of the pen publisher,
-> downloads the audio files (.gme) and copies them to the pen over USB-C OTG. It also checks
-> if the files on the pen are up to date. This file tells you how to install, build and test the app.
-> The spec is in `SPEC.md`. The build plan is in `ROADMAP.md`.
+> summary: Pen Loader is an Android app (Android 10 or newer, app ID `page.chaser.penloader`) for audio pens that
+> connect as a USB drive over USB OTG. It copies audio files from the phone to the pen, lists and deletes them and shows the
+> free space. It can also search an online catalog that the user chooses and check if the files on the pen are up to date.
+> This file tells you how to install, build and test the app. The spec is in `SPEC.md`. The build plan is in `ROADMAP.md`.
+> Privacy policy: https://hterreb.github.io/pen-loader/privacy.html
 
 ## Important note
 
-This is a private project. It is not affiliated with Publisher. Publisher does not endorse it.
-The app downloads files from the servers of the publisher. The app does not store or host any
-audio file in this repository. Use it for personal use only.
+Pen Loader is an independent app. It is not made, approved or endorsed by a pen maker or a publisher.
+The app contains no audio file and no built-in catalog address that you must use. You choose the files and the catalog.
+Use only files that you have the right to use.
 
 ## What the app does
 
-- Searches the catalog by title or article number.
-- Downloads a .gme file and copies it to the pen.
-- Shows the .gme files on the pen with a status: up to date, update available, not in catalog,
-  name/ID mismatch or several matches.
-- Updates one file or all files. Deletes a file from the pen.
-- Matches a pen file to the catalog by file name. If the name does not match, it uses the product ID in the file header.
+- Copies audio files from the phone to the pen. File types: gme, kii, ouf, mp3, wav, ogg, bnl, ap4.
+- Lists the audio files on the pen, deletes a file from the pen and shows the free space.
+- Optional: you type the address of an online catalog, or tap a known catalog. Then the app searches the catalog by title
+  or article number, downloads a file and copies it to the pen.
+- Optional: checks the files on the pen against the catalog. Status: up to date, update available, not in catalog,
+  name/ID mismatch or several matches. Updates one file or all files.
+- Matches a pen file to the catalog by file name. If the name does not match, it uses the product ID in the file header (gme files).
 
 A copy never damages the old file. The app writes a `.tmp` file first, checks its size, and only then replaces the old file.
-The app does not change any item on the pen that is not a `*.gme` file.
+The app does not change any item on the pen that is not a file of the types above.
+
+Privacy: no account, no ads, no analytics, no tracking, no in-app purchases. The only permission is `INTERNET`.
+The app makes network requests only after you chose a catalog. They go only to the servers of that catalog.
+Those servers see your IP address and the User-Agent. The privacy policy is in `docs/privacy.html`.
+
+## Which pens work
+
+Pens that appear as a USB drive (mass storage) when you connect them, and that play files of the types above.
+The phone needs USB OTG and a suitable cable or adapter. The app is tested with one pen only (see `ROADMAP.md`).
 
 ## Requirements
 
 - Android 10 (API 29) or newer.
-- A phone with USB-C and OTG support, and a USB-C OTG cable or adapter for the pen.
-- An internet connection for the catalog, downloads and update checks.
+- A phone with USB OTG support, and an OTG cable or adapter for the pen.
+- An internet connection, only for the catalog functions (search, downloads, update checks). Copying from the phone needs no internet.
 
-## Install the APK
+## Install
 
-1. Build the APK (see below) or get a signed APK from the author.
+The release path is Google Play (app ID `page.chaser.penloader`). The listing text is in `store/`. The Play release is not published yet (task T14 in `ROADMAP.md`).
+
+For tests, you can install an APK:
+
+1. Build the APK (see below).
 2. Copy the file to the phone (USB, cloud or Quick Share).
 3. Tap the file on the phone. Allow "Install unknown apps" for the app that opened the file, if Android asks.
 4. Start Pen Loader. Plug in the pen. Tap "Select pen" and select the USB drive.
 
-An unsigned release APK does not install. Sign it first (see "Release signing").
+An unsigned release APK does not install. Sign it first (see "Release signing"). Google Play needs a signed app bundle (AAB).
 
 ## Build
 
@@ -88,17 +103,18 @@ All code is in `app/src/main/java/io/github/hterreb/penloader/`.
 |---|---|
 | `MainActivity.kt` | Compose UI (pen screen, search screen) and the view model. It runs one operation at a time. |
 | `Catalog.kt` | Catalog crawl, JSON cache, search, title and file name cleanup. |
-| `Gme.kt` | Parser for the first 128 bytes of a .gme file (product ID, date). |
+| `Catalogs.kt` | The list of known catalogs, the file types, the check of a typed address. |
+| `Gme.kt` | Parser for the first 128 bytes of a gme file (product ID, date). |
 | `Http.kt` | HTTP with `HttpURLConnection`: text, range request, verified download. |
-| `Pen.kt` | Access to the pen with the Storage Access Framework: list, copy, delete, clean up `.tmp` files. |
+| `Pen.kt` | Access to the pen with the Storage Access Framework: list, copy, delete, clean up `.tmp` files, free space. |
 | `Updates.kt` | Match logic and update status. |
 
 Tests are in `app/src/test/java/io/github/hterreb/penloader/`.
 
 ## Known limits
 
-- The catalog comes from an undocumented portal API. The publisher can change it at any time. If a refresh finds no entries, or fewer than half of the old entries, the app keeps the old catalog and shows an error.
-- Only the German catalog is supported.
+- A catalog can change its pages or its API at any time. If a refresh finds no entries, or fewer than half of the old entries, the app keeps the old catalog and shows an error.
+- The app supports only the catalog types that `Catalog.kt` can read. An address that it cannot read gives an error.
 - One pen at a time. No background updates.
 - A copy of a large file can take minutes. The app has no foreground service. Keep the app open and the screen on while it copies. If Android stops the app, the old file stays and the app removes the `.tmp` file at the next connect.
 - The app needs the pen to stay readable through Android's file access. On some phones the permission can be lost when you plug the pen in again. Then select the pen again.

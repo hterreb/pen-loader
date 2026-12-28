@@ -1,76 +1,91 @@
 # Pen Loader: Android app spec
 
-> summary: Spec for "Pen Loader", a small personal Android app for a audiopen pen. The app searches the
-> Publisher audio catalog, downloads .gme files, copies them to the pen over USB-C OTG and checks
-> the files on the pen for updates. Target: Android 10+ (main device Samsung Galaxy S24 Ultra). Sideloaded, family use.
-> Covers: scope, data sources (verified 2026-12-27), architecture, screens, update logic, edge cases,
-> tests and open decisions.
+> summary: Spec for "Pen Loader" (app ID `page.chaser.penloader`, version 1.2), a generic Android app (Android 10+) for audio
+> pens that connect as a USB drive over USB OTG. The app copies audio files from the phone to the pen, lists and deletes them
+> and shows the free space. Optional: it searches an online catalog that the user chooses, downloads files to the pen and checks
+> if the files on the pen are up to date. Released on Google Play. Covers: scope, measured facts, architecture, screens,
+> update logic, edge cases, privacy, tests and decisions.
 
 ## 1. Scope
 
-**Goal:** Do on the phone what the audiopen Manager does on the Mac: search a book, put its audio on the pen, keep the pen up to date.
+**Goal:** Put audio files on an audio pen from the phone, and keep the pen up to date. No computer is necessary.
 
-**In v1:**
-- Search the catalog by title or article number.
-- Download a .gme file and copy it to the pen.
-- Show the .gme files on the pen. For each file, show a status (section 7).
-- Update one file or all files.
-- Delete a file from the pen.
-- Match pen files to the catalog by file name, and by the product ID in the file header if the name does not match.
+**In scope:**
+- Copy audio files from the phone to the pen. File types: gme, kii, ouf, mp3, wav, ogg, bnl, ap4.
+- Show the files of these types on the pen, with size. Delete a file from the pen. Show the free space.
+- Optional catalog: the user types the address of an online catalog, or taps a known catalog from the list.
+  The app then searches the catalog by title or article number, downloads a file and copies it to the pen.
+- Optional update check: for each pen file, show a status (section 7). Update one file or all files.
+- Match pen files to the catalog by file name, and by the product ID in the file header (gme files) if the name does not match.
 
-**Not in v1:** Play Store release, multiple pens, background auto-updates, catalogs in other languages, making your own books (that is the job of tttool), iOS.
+**Out of scope:** multiple pens, background auto-updates, making your own books (the job of other tools), iOS,
+pens that do not appear as a USB drive.
 
-**Name:** "audiopen" is a Publisher trademark. Do not use it in the app name or icon. The app is for personal use only.
+**Which pens work:** Pens that appear as a USB drive (mass storage) and play files of the types above. The phone needs USB OTG.
+The app is tested with one pen. The app does not name pen makers or publishers, in the app name, the icon, the User-Agent or the store text.
+The only exception is the list of known catalogs in `Catalogs.kt`, which names the operator of each catalog.
+
+**Privacy rules (hard requirements):**
+- No account, no ads, no analytics, no tracking, no in-app purchases, no third-party SDK.
+- The only permission is `INTERNET`. Folder access goes through the Android folder picker.
+- The app makes network requests only after the user chose a catalog. They go only to the servers of that catalog.
+  Those servers see the IP address and the User-Agent.
+- Stored on the phone: the catalog cache, the folder permission, temporary files. Uninstall removes them.
+- The privacy policy is at https://hterreb.github.io/pen-loader/privacy.html (source: `docs/privacy.html`).
+
+**Distribution:** Google Play (task T14). The store material is in `store/`. An APK is for tests only.
 
 ## 2. Verified facts (2026-12-27)
 
+These facts are measured on one reference catalog and one pen. The catalog is a MindTouch service portal with an anonymous JSON API.
+
 | Topic | Fact |
 |---|---|
-| Catalog source | The Publisher service portal runs MindTouch and has an anonymous JSON API. Root page: id `1779` ("audiopen® Audiodateien"). |
+| Catalog source | The reference catalog runs MindTouch and has an anonymous JSON API. Its root page has an ID that the app finds from the typed address. |
 | List pages | `GET https://service.example.org/@api/deki/pages/{id}/subpages?dream.out.format=json&limit=all`. Recurse while `@subpages == "true"`. `page.subpage` is an object when only one subpage exists, not an array. |
 | Catalog size | The root page has 16 children: 12 categories with files and 4 empty link pages. 280 leaf pages, 312 unique .gme URLs. 4 pages have no .gme link. One page links the same file under two URLs. |
 | Find the file link | `GET .../pages/{id}/contents?format=html&dream.out.format=json`. Unescape `\/`, then use regex `https?://[^"'\s<>]+?\.gme`. Some pages have 2 files (2 editions, for example a `_RL` suffix). Decode HTML entities in the link: 2 links contain `&szlig;`. |
 | File hosts | `cdn.example.org`, `files.example.org`. One link is wrapped in an Outlook Safe Links URL: take its `url` query parameter. |
-| Crawl time | About 23 s with 4 parallel requests (measured from a Mac). |
+| Crawl time | About 23 s with 4 parallel requests (measured from a computer). |
 | File servers | Both hosts send `Content-Length` and `Last-Modified` on HEAD. A request with `Range: bytes=0-127` gets `206` and `Content-Range: bytes 0-127/<total size>`, so one request gives the header and the file size. |
-| GME header | `0x14`: uint32 LE = product ID. `0x20`: length byte L, then an ASCII string of L bytes (`CHOMPTECH DATA FORMAT CopyRight 2009 Ver2.10.0901`, L = 49). Then 8 bytes `YYYYMMDD` = file date. A language string (for example `GERMAN`) can follow. The first 128 bytes are sufficient. |
+| GME header (gme files) | `0x14`: uint32 LE = product ID. `0x20`: length byte L, then an ASCII string of L bytes (a fixed signature text of a chip vendor, with a copyright year and a version, L = 49; the exact text is in `Gme.kt`). Then 8 bytes `YYYYMMDD` = file date. A language string (for example `GERMAN`) can follow. The first 128 bytes are sufficient. |
 | Header examples | `WWW Weltatlas.gme`: product ID 45, date `20191018`. `Weltkarte.gme`: product ID 57, date `20141105`. |
 | Match pen file to catalog | 26 of the 27 files on the current pen match a catalog URL basename (URL-decoded, Unicode NFC, case-insensitive). Unmatched: `WN.gme`. For files like this, use the product ID (section 7). |
-| Pen | USB mass storage. The .gme files are in the root folder. The root also holds system items (`system/`, `update/`, `TestFile/`, `TestTone/`, `System Volume Information/`, `.audiopen.log`, `autorun.inf`, `Prodtest.txt`, ...). The app must not change these. |
+| Pen | USB mass storage. The audio files are in the root folder. The root also holds system items (`system/`, `update/`, `TestFile/`, `TestTone/`, `System Volume Information/`, a hidden log file, `autorun.inf`, `Prodtest.txt`, ...). The app must not change these. |
 
-**Risk:** The portal API is not documented. Publisher can change it at any time. Section 6 makes this failure visible.
+**Risk:** A catalog API is usually not documented. The operator can change it at any time. Section 6 makes this failure visible.
 
 ## 3. Why a native app
 
-`~/sun-chaser-android` is a TWA, which is a wrapper around a web app. A web app cannot do this job: Chrome on Android cannot write to a USB drive. Android Chrome has no directory picker (File System Access API), and WebUSB blocks the mass-storage class. So this must be a native app.
+A web app (or a wrapper around a web app) cannot do this job: Chrome on Android cannot write to a USB drive. Android Chrome has no directory picker (File System Access API), and WebUSB blocks the mass-storage class. So this must be a native app.
 
 ## 4. Architecture
 
-- **Language and UI:** Kotlin, Jetpack Compose, one Activity, no navigation library (two screens, switched with a state variable).
-- **minSdk 29 (Android 10):** The app must also run on other family phones. All APIs in this spec exist in API 29.
+- **Language and UI:** Kotlin, Jetpack Compose, one Activity, no navigation library (screens switched with a state variable).
+- **minSdk 29 (Android 10):** The app must run on older phones too. All APIs in this spec exist in API 29.
 - **Dependencies:** Compose, nothing more. The app uses `DocumentsContract` directly, so `androidx.documentfile` is not necessary. Use `HttpURLConnection` for HTTP and the built-in `org.json` for JSON. No Retrofit, no Room, no DI framework.
 - **Pen access (Storage Access Framework):**
   - The first time, the app sends `ACTION_OPEN_DOCUMENT_TREE`, the user selects the USB drive, and the app calls `takePersistableUriPermission`. The app keeps the tree URI in SharedPreferences.
   - Each time the app starts, it checks that the URI exists and is writable. If it is, the pen is connected. If not, the app shows a "Select pen" button.
   - Free space comes from `Os.fstatvfs` on a file descriptor of the root document (tested on emulators with API 29 and 36). The root row (`COLUMN_AVAILABLE_BYTES`) needs `MANAGE_DOCUMENTS`, which a normal app cannot get. `StatFs` does not work with SAF.
   - From Android 11 on, the system picker blocks the root folder of an SD card, but it allows the root folder of a USB drive (AOSP `ExternalStorageProvider`). The virtual disk of the emulator counts as an SD card, so only a real pen can show this.
-  - **Risk:** The persisted URI can stop working when the pen is plugged in again. If that happens often on the S24, the fallback is libaums (raw USB plus its own FAT32 code). Add libaums only when SAF fails in a real test.
-- **Catalog cache:** One JSON file in `filesDir`. 312 rows do not need a database.
+  - **Risk:** The persisted URI can stop working when the pen is plugged in again. If that happens often on a real phone, the fallback is libaums (raw USB plus its own FAT32 code). Add libaums only when SAF fails in a real test.
+- **Catalog cache:** One JSON file in `filesDir`. The reference catalog has 312 rows. That does not need a database.
 - **Download and copy (the pen must stay readable at all times):**
   1. Download to `cacheDir/<name>.part`.
-  2. Verify: the byte count is equal to `Content-Length`, and the bytes from `0x21` start with `CHOMPTECH`. If a check fails, delete the part file, show an error and do not touch the pen.
-  3. Copy to the pen as `<name>.tmp`. The pen ignores this name because it does not end in `.gme`.
+  2. Verify: the byte count is equal to `Content-Length`. For gme files, the bytes from `0x21` start with the signature text. If a check fails, delete the part file, show an error and do not touch the pen.
+  3. Copy to the pen as `<name>.tmp`. The pen ignores this name because it does not end in a file type.
   4. Delete the old `<name>`, then rename `<name>.tmp` to `<name>` (`DocumentsContract.renameDocument`).
   5. Delete the cache file.
 
   Before step 3, the app compares the product ID of the download with the file of the same name on the pen. If they are different, it stops.
-- **Long copies:** A copy of 180 MB to the pen can take minutes. Keep the screen on while the copy runs (`FLAG_KEEP_SCREEN_ON`). v1 has no foreground service. If Android stops the app during a copy, step 3 makes sure the old file is still intact. Each time the app connects to the pen, it deletes leftover `*.gme.tmp` files. Exception: if the app was stopped between the delete and the rename in step 4, it finishes the rename, because the `.tmp` file is then the only copy.
+- **Long copies:** A copy of 180 MB to the pen can take minutes. Keep the screen on while the copy runs (`FLAG_KEEP_SCREEN_ON`). v1 has no foreground service. If Android stops the app during a copy, step 3 makes sure the old file is still intact. Each time the app connects to the pen, it deletes leftover `.tmp` files of the app. Exception: if the app was stopped between the delete and the rename in step 4, it finishes the rename, because the `.tmp` file is then the only copy.
 
 ## 5. Screens
 
 ### 5.1 Pen (home screen)
 - Status bar: pen connected yes/no, free space.
-- A list of the `*.gme` files in the pen root. Each row shows the title (from the catalog, else the file name), the size and a status badge.
+- A list of the audio files (the file types in section 1) in the pen root. Each row shows the title (from the catalog, else the file name), the size and a status badge.
 - Buttons: "Check for updates", "Update all (n)".
 - On each row: "Update" (only if an update is available) and "Delete" (asks for confirmation).
 - Overflow menu: "Refresh catalog", "Select pen".
@@ -78,7 +93,7 @@
 ### 5.2 Search
 - One text field. It searches the cached catalog for title and article number (5-digit numbers in the page title).
 - The search ignores case and folds German characters: `ä`=`ae`, `ö`=`oe`, `ü`=`ue`, `ß`=`ss`. So "grosser weltatlas" finds "Mein großer Weltatlas".
-- Each result row shows: the title without the "audiopen® Audiodatei " prefix, article numbers, category and a badge if the file is already on the pen.
+- Each result row shows: the title without the fixed prefix of the catalog, article numbers, category and a badge if the file is already on the pen.
 - Each file in a row has its own "Add to pen (xx MB)" button. A page with 2 editions shows 2 buttons with their file names.
 
 ## 6. Catalog refresh
@@ -126,7 +141,7 @@
 | Not enough free space | Before the download, show the size needed and the free space. Stop the operation. |
 | Download fails, wrong size or wrong magic | Delete the part file and show an error. The pen does not change. |
 | Pen unplugged during a copy | The old file stays. The app deletes the `.tmp` file at the next connect. |
-| Item in the root that is not a `*.gme` file, or a subfolder | Do not show it. Do not change it. |
+| Item in the root that is not a file of the listed types, or a subfolder | Do not show it. Do not change it. |
 | No network | Search uses the cache. Download and update check show an error. |
 
 ## 9. Tests
@@ -138,7 +153,7 @@
 - The update decision table in section 7.
 - Title cleanup, article number parser, Safe Links unwrap, German folding in search.
 
-**Manual tests on the S24 Ultra (repeat 1 and 2 on one Android 10–13 phone):**
+**Manual tests on a real phone with a real pen (repeat 1 and 2 on one Android 10–13 phone):**
 1. Select the pen. The pen list shows 27 files.
 2. Search "weltatlas". The result shows "On pen".
 3. Delete `Weltkarte.gme`, then add it again from search.
@@ -150,14 +165,16 @@
 
 - One Gradle module with 6 Kotlin files: `MainActivity` (Compose UI), `Catalog` (crawl and cache), `Gme` (header parser), `Http` (requests and download), `Pen` (SAF operations), `Updates` (status logic) and the tests.
 - About 1300 lines of code, plus tests.
-- Delivery: a signed APK. Copy the file to the phone (USB, cloud or Quick Share) and tap it to install. No developer options or adb.
-- Build machine: the Mac has JDK 25 but no Android SDK (checked 2026-12-27). A build needs the Android command-line tools and JDK 21.
+- Delivery: a signed app bundle (AAB) on Google Play. For tests, a signed APK that you copy to the phone and tap to install.
+- A build needs the Android command-line tools and JDK 21.
 
-## 11. Decisions (2026-12-27)
+## 11. Decisions
 
 1. App name: **Pen Loader**.
 2. Devices: **Android 10+** (minSdk 29).
-3. Matching by product ID: **in v1** (section 7).
-4. Catalog: **German only** (service.example.org).
-5. Install: **APK file**, installed by tap (section 10).
-6. Build: **v1 is built** (2026-12-27). `ROADMAP.md` shows the status. The manual tests with the real pen are open.
+3. Matching by product ID: **in scope** (section 7).
+4. Catalog: **chosen by the user** by address or from a list of known catalogs. No catalog is required.
+5. File types: gme, kii, ouf, mp3, wav, ogg, bnl, ap4.
+6. App ID: **`page.chaser.penloader`** (owner decision, 2026-12-28). It cannot change after the first Play upload.
+7. Distribution: **Google Play**, developer "Chaser Studios Lutz Berreth". Privacy page on GitHub Pages (`docs/`).
+8. Build: v1 is built (2026-12-27). `ROADMAP.md` shows the status. The manual tests with the real pen are open.
