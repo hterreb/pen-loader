@@ -513,8 +513,8 @@ fun PenScreen(vm: MainViewModel, onSelectPen: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     when {
                         chk?.error != null -> Badge("Check failed: ${chk.error}", error = true)
-                        chk?.status != null -> Badge(chk.status.label, error = chk.status != Status.UP_TO_DATE && chk.status != Status.UPDATE_AVAILABLE, good = chk.status == Status.UP_TO_DATE)
-                        m is Match.NotInCatalog -> Badge(Status.NOT_IN_CATALOG.label, error = true)
+                        chk?.status != null -> Badge(chk.status.label, error = chk.status == Status.NAME_ID_MISMATCH || chk.status == Status.SEVERAL_MATCHES, good = chk.status == Status.UP_TO_DATE)
+                        m is Match.NotInCatalog -> Badge(Status.NOT_IN_CATALOG.label)
                         m is Match.NameIdMismatch -> Badge(Status.NAME_ID_MISMATCH.label, error = true)
                         m is Match.SeveralMatches -> Badge(Status.SEVERAL_MATCHES.label, error = true)
                         else -> Badge("Not checked")

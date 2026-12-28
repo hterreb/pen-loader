@@ -35,9 +35,9 @@ All 71 unit tests pass on the JVM.
 | Check | Android 10 emulator | Android 16 emulator | Real pen |
 |---|---|---|---|
 | 1. Select the pen, list its files | passed (folder) | passed (folder on a FAT volume) | passed: 27 files, 2.3 GB free |
-| 2. Search "weltatlas" shows "On pen" | passed | passed | open |
+| 2. Search "weltatlas" shows "On pen" | passed | passed | passed |
 | 3. Delete `Weltkarte.gme`, add it again | passed | passed | open |
-| 4. Update check and update | passed | passed | partly: the first 4 of 27 files have a clear status, no update found |
+| 4. Update check and update | passed | passed | passed: 26 files are up to date, `WN.gme` is not in the catalog. No update was available to install |
 | 5. Unplug during a copy | not possible | passed | open |
 | 6. Airplane mode | passed | passed | open |
 
@@ -47,11 +47,11 @@ Test these on the S24 Ultra first.
 
 ## T8: test with the real pen
 
-Version 1.0 is installed on the S24 Ultra and it opens (2026-12-28). The emulator tests did not include Android 17.
+Version 1.0 is installed on the S24 Ultra and it works with the pen (2026-12-28). Version 1.1 shows "Not in catalog" in grey, not in red. The emulator tests did not include Android 17.
 
-1. Select the root folder of the pen. If the picker refuses it, use the libaums fallback from the spec.
+1. Select the root folder of the pen. Done: the picker accepts it.
 2. Count the files in the pen list. Done: 27 files. SPEC section 9 is corrected.
 3. Unplug the pen and plug it in again. The app must find the pen and not ask for the folder again.
-4. Do the manual tests 2 to 6 in SPEC section 9. `WN.gme` gets "Not in catalog".
+4. Do the manual tests 2 to 6 in SPEC section 9. Tests 2 and 4 are done, 3, 5 and 6 are open. `WN.gme` gets "Not in catalog".
 5. Repeat the manual tests 1 and 2 on a phone with Android 10 to 13.
 6. Write the results in the "Real pen" column above.
