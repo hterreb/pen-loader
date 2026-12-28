@@ -139,10 +139,10 @@
 - Title cleanup, article number parser, Safe Links unwrap, German folding in search.
 
 **Manual tests on the S24 Ultra (repeat 1 and 2 on one Android 10–13 phone):**
-1. Select the pen. The pen list shows 29 files.
+1. Select the pen. The pen list shows 27 files.
 2. Search "weltatlas". The result shows "On pen".
 3. Delete `Weltkarte.gme`, then add it again from search.
-4. Run the update check. Expected: every file is up to date, or has a clear status. Record what `WN.gme` gets (an ID match or "Not in catalog").
+4. Run the update check. Expected: every file is up to date, or has a clear status. `WN.gme` gets "Not in catalog" (seen on the real pen, 2026-12-28).
 5. Unplug the pen during a copy. Expected: the old file still plays on the pen, and the next connect removes the `.tmp` file.
 6. Airplane mode. Expected: search works, other actions show errors.
 

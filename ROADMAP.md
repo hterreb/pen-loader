@@ -16,7 +16,7 @@
 | T5 | Compose UI: pen screen and search screen | `MainActivity.kt` | T0 to build | done |
 | T6 | Integration and end-to-end test on emulators (API 29 and a current API) | fixes in all files | T0 to T5 | done |
 | T7 | Independent review against the spec, README, signed APK | `README.md`, fixes | T6 | done |
-| T8 | Test with the real pen on the S24 Ultra (Android 17) | `ROADMAP.md`, fixes | T7 | planned for 2026-12-28 |
+| T8 | Test with the real pen on the S24 Ultra (Android 17) | `ROADMAP.md`, fixes | T7 | in progress |
 
 T0 to T5 run in parallel. Each task has its own git worktree and branch. The operator merges into `main`.
 
@@ -34,10 +34,10 @@ All 71 unit tests pass on the JVM.
 
 | Check | Android 10 emulator | Android 16 emulator | Real pen |
 |---|---|---|---|
-| 1. Select the pen, list its files | passed (folder) | passed (folder on a FAT volume) | open |
+| 1. Select the pen, list its files | passed (folder) | passed (folder on a FAT volume) | passed: 27 files, 2.3 GB free |
 | 2. Search "weltatlas" shows "On pen" | passed | passed | open |
 | 3. Delete `Weltkarte.gme`, add it again | passed | passed | open |
-| 4. Update check and update | passed | passed | open |
+| 4. Update check and update | passed | passed | partly: the first 4 of 27 files have a clear status, no update found |
 | 5. Unplug during a copy | not possible | passed | open |
 | 6. Airplane mode | passed | passed | open |
 
@@ -50,8 +50,8 @@ Test these on the S24 Ultra first.
 Version 1.0 is installed on the S24 Ultra and it opens (2026-12-28). The emulator tests did not include Android 17.
 
 1. Select the root folder of the pen. If the picker refuses it, use the libaums fallback from the spec.
-2. Count the files in the pen list. SPEC section 2 says 27 files, section 9 says 29. Correct the wrong number.
+2. Count the files in the pen list. Done: 27 files. SPEC section 9 is corrected.
 3. Unplug the pen and plug it in again. The app must find the pen and not ask for the folder again.
-4. Do the manual tests 2 to 6 in SPEC section 9. Record the status of `WN.gme`.
+4. Do the manual tests 2 to 6 in SPEC section 9. `WN.gme` gets "Not in catalog".
 5. Repeat the manual tests 1 and 2 on a phone with Android 10 to 13.
 6. Write the results in the "Real pen" column above.
