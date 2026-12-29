@@ -34,6 +34,15 @@ class HttpTest {
         if (body.isNotEmpty()) responseBody.use { it.write(body) } else close()
     }
 
+    /** A ZIP archive with a manual, a system file of a Mac, and an audio file in a folder. */
+    private val zip = java.io.ByteArrayOutputStream().also { out ->
+        java.util.zip.ZipOutputStream(out).use { z ->
+            for ((n, size) in listOf("Gu\u00eda.pdf" to 300, "__MACOSX/a b/._1 Farm.kii" to 20, "a b/1 Farm.kii" to 70_000)) {
+                z.putNextEntry(java.util.zip.ZipEntry(n)); z.write(ByteArray(size) { (it * 7).toByte() }); z.closeEntry()
+            }
+        }
+    }.toByteArray()
+
     @Before fun start() {
         server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
         server.createContext("/") { ex ->
@@ -58,6 +67,13 @@ class HttpTest {
                 "/range-bad" -> ex.reply(206, gme.copyOf(128), "Content-Range" to "bytes 0-127/*")
                 "/range-ignored.gme" -> ex.reply(200, gme) // server answers 200 with the full body
                 "/range-nomagic.gme" -> ex.reply(206, ByteArray(128), "Content-Range" to "bytes 0-127/42")
+                "/books.zip" -> {
+                    val r = ex.requestHeaders.getFirst("Range")?.let { Regex("bytes=(\\d+)-(\\d+)").matchEntire(it) }
+                    if (r == null) ex.reply(200, zip) else {
+                        val (from, to) = r.destructured.toList().map { it.toInt() }.let { it[0] to minOf(it[1], zip.size - 1) }
+                        ex.reply(206, zip.copyOfRange(from, to + 1), "Content-Range" to "bytes $from-$to/${zip.size}")
+                    }
+                }
                 "/zip" -> ex.reply(200, ByteArray(10), "Content-Type" to "application/zip")
                 "/a.mp3" -> ex.reply(200, ByteArray(3000) { 7 }) // no GME magic, Range ignored
                 "/r.MP3" -> ex.reply(206, ByteArray(128), "Content-Range" to "bytes 0-127/9000")
@@ -96,6 +112,17 @@ class HttpTest {
         assertEquals(5000L, f.length())
         assertTrue(f.readBytes().contentEquals(gme))
         assertEquals(5000L to 5000L, progress.last())
+    }
+
+    @Test fun fileInZipIsListedAndUnpacked() {
+        val f = fetchZipFiles("$base/books.zip").single() // not the manual, not the system file
+        assertEquals("1 Farm.kii" to 70_000L, f.filename to f.size)
+        assertEquals(RemoteGme(null, 70_000), fetchRemoteGme(f.url))
+        val part = downloadGme(f.url, tmp.root, f.filename) { _, _ -> }
+        assertTrue(part.readBytes().contentEquals(ByteArray(70_000) { (it * 7).toByte() }))
+        assertEquals(listOf("1 Farm.kii.part"), parts().map { it.name }) // the archive is deleted
+        assertEquals(emptyList<CatalogFile>(), fetchZipFiles("$base/range-nomagic.gme").toList())
+        assertThrows(HttpStatusException::class.java) { fetchRemoteGme("$base/books.zip#gone.kii") }
     }
 
     @Test fun downloadFollowsRedirect() {

@@ -12,6 +12,7 @@
 
 **In scope:**
 - Copy audio files from the phone to the pen. File types: gme, kii, ouf, mp3, wav, ogg, bnl, ap4.
+- Folders: some pens read a file type only from its own folder. The app uses `book` for kii and `AP4` for ap4 when this folder is on the pen. All other files, and all files on a pen without this folder, go to the root folder. The app does not create folders.
 - Show the files of these types on the pen, with size. Delete a file from the pen. Show the free space.
 - Optional catalog: the user chooses one from the catalog list (section 6a), types the address of a web page with audio files, or starts a web search and taps a result.
   The app then searches the catalog by title or article number, downloads a file and copies it to the pen.
@@ -88,7 +89,7 @@ A web app (or a wrapper around a web app) cannot do this job: Chrome on Android 
 
 ### 5.1 Pen (home screen)
 - Status bar: pen connected yes/no, free space.
-- A list of the audio files (the file types in section 1) in the pen root. Each row shows the title (from the catalog, else the file name), the size and a status badge.
+- A list of the audio files (the file types in section 1) in the pen root and in the folders of section 1. Each row shows the title (from the catalog, else the file name), the size and a status badge.
 - Buttons: "Check for updates", "Update all (n)".
 - On each row: "Update" (only if an update is available) and "Delete" (asks for confirmation).
 - Overflow menu: "Refresh catalog", "Select pen".
@@ -106,6 +107,7 @@ The app is polite to the catalog server: normal HTML pages only, one request at 
 - **When:** at first start, when the cache is older than 7 days, or on "Refresh catalog".
 - **Refresh:** the HTML page at the catalog address. If the page links to other pages of the same list (same path, `page=<number>` in the query), the app reads all of them, one per second, at most 50. From them the app collects links to pen files (direct entries) and sub-pages (entries without files yet). The app keeps the known files of entries that are still on the page. A neutral `User-Agent` with the app name, a 30 s timeout and one retry.
 - **Resolve:** read the sub-page of one entry (one request), find its file links, and send one `Range: bytes=0-127` request per file (section 2). Store product ID, date and size. An entry without a file is stored as empty and is not shown. A tap on an entry in the search list resolves it at once.
+- **ZIP archives:** a link to a `.zip` file is an entry too. To resolve it, the app reads only the file list at the end of the archive (two `Range` requests, at most 64 KB). Each audio file in the archive becomes a file of the entry, with the address `<archive>#<path in the archive>`. An archive without audio files is not shown. To add a file, the app downloads the archive to the phone, unpacks this one file, checks its size, deletes the archive and copies the file to the pen.
 - **Background fill:** while the app is in the foreground and entries are unresolved, the app resolves one entry at a time, with at least 5 seconds between two page requests (`PAGE_GAP_MS`). It never runs together with a user action. It stops when the app leaves the foreground and goes on at the next start. A failed page is skipped and comes again in the next round, 60 seconds later. The Search tab shows "Reading catalog pages: 40 of 276". The cache file is written after every 10 pages and when the fill stops.
 - **Entry:** `{pageId, title, articleNumbers[], category, resolved, files: [{url, filename, productId, date, size}]}`. `pageId` is the address of the sub-page. A file whose header cannot be read gets `productId = null`. It can still match by name.
 - **No files:** If the page has neither pen file links nor sub-pages, the refresh shows "No audio files found at this address".
@@ -170,7 +172,7 @@ The app is polite to the catalog server: normal HTML pages only, one request at 
 | Not enough free space | Before the download, show the size needed and the free space. Stop the operation. |
 | Download fails, wrong size or wrong magic | Delete the part file and show an error. The pen does not change. |
 | Pen unplugged during a copy | The old file stays. The app deletes the `.tmp` file at the next connect. |
-| Item in the root that is not a file of the listed types, or a subfolder | Do not show it. Do not change it. |
+| Item that is not a file of the listed types, or another subfolder | Do not show it. Do not change it. |
 | No network | Search uses the cache. Download and update check show an error. The background fill waits and tries again. |
 
 ## 9. Tests

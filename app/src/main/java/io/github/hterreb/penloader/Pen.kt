@@ -15,19 +15,22 @@ import java.text.Normalizer
 import java.util.Locale
 import java.util.concurrent.CancellationException
 
-/** A file of a supported type in the pen root. [header] is null when the first 128 bytes are not a GME header. */
+/** A file of a supported type in the pen root or in its folder of [PEN_FOLDERS]. [header] is null when the first 128 bytes are not a GME header. */
 data class PenFile(val name: String, val size: Long, val header: GmeHeader?)
 
 /** True for `<name>.<ext>.tmp` with a supported ext: the temporary copy of an interrupted install. */
 internal fun isLeftover(name: String): Boolean =
     name.lowercase(Locale.ROOT).endsWith(".tmp") && isPenFile(name.dropLast(4))
 
+/** The name of the folder in [PEN_FOLDERS] for the file [name] or its temporary copy, or null. */
+internal fun penFolder(name: String): String? = PEN_FOLDERS[name.lowercase(Locale.ROOT).removeSuffix(".tmp").substringAfterLast('.', "")]
+
 /** All pen access goes through the Storage Access Framework. All functions block; failures throw IOException. */
 class Pen(private val context: Context) {
     private val resolver get() = context.contentResolver
     private val prefs get() = context.getSharedPreferences("pen", Context.MODE_PRIVATE)
 
-    /** A child of the root: document id, real name on the pen, size, directory flag. */
+    /** A child of a folder: document id, real name on the pen, size, directory flag. */
     private class Child(val docId: String, val name: String, val size: Long, val isDir: Boolean)
 
     private fun treeUri(): Uri =
@@ -58,9 +61,19 @@ class Pen(private val context: Context) {
 
     private fun norm(s: String) = Normalizer.normalize(s, Normalizer.Form.NFC).lowercase(Locale.ROOT)
 
-    /** One query for all children of the root. */
-    private fun children(tree: Uri): List<Child> = io("Reading the pen") {
-        val uri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+    /** The document id of the folder for [name], when the pen has it. [root] holds the children of the root. */
+    private fun folderId(root: List<Child>, name: String): String? =
+        penFolder(name)?.let { f -> root.firstOrNull { it.isDir && norm(it.name) == norm(f) }?.docId }
+
+    /** The files of the pen: first each folder of [PEN_FOLDERS] with the files that belong there, then the root. */
+    private fun files(tree: Uri, root: List<Child> = children(tree)): List<Child> =
+        PEN_FOLDERS.keys.flatMap { ext ->
+            folderId(root, "x.$ext")?.let { id -> children(tree, id).filter { penFolder(it.name) == PEN_FOLDERS[ext] } } ?: emptyList()
+        }.plus(root).filter { !it.isDir }
+
+    /** One query for all children of the folder [id]. */
+    private fun children(tree: Uri, id: String = DocumentsContract.getTreeDocumentId(tree)): List<Child> = io("Reading the pen") {
+        val uri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, id)
         val cols = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_SIZE, Document.COLUMN_MIME_TYPE)
         val out = ArrayList<Child>()
         (resolver.query(uri, cols, null, null, null) ?: throw IOException("Reading the pen: the provider returned no data."))
@@ -73,8 +86,8 @@ class Pen(private val context: Context) {
         out
     }
 
-    /** Case-insensitive, NFC/NFD tolerant match (FAT is case-insensitive). Files only. */
-    private fun find(list: List<Child>, name: String): Child? = list.firstOrNull { !it.isDir && norm(it.name) == norm(name) }
+    /** Case-insensitive, NFC/NFD tolerant match (FAT is case-insensitive). */
+    private fun find(list: List<Child>, name: String): Child? = list.firstOrNull { norm(it.name) == norm(name) }
 
     /** Keeps the permission and the tree URI for the next start. */
     fun select(treeUri: Uri) {
@@ -103,7 +116,7 @@ class Pen(private val context: Context) {
     }
 
     /**
-     * Deletes `*.<ext>.tmp` files that an interrupted copy left in the root. Call it on each connect.
+     * Deletes `*.<ext>.tmp` files that an interrupted copy left. Call it on each connect.
      * One exception: a verified copy whose rename is pending (the old file is already deleted) is renamed, not deleted.
      */
     fun deleteLeftovers(): Unit = synchronized(LOCK) { deleteLeftoversLocked() }
@@ -111,10 +124,10 @@ class Pen(private val context: Context) {
     private fun deleteLeftoversLocked() {
         val tree = treeUri()
         val pending = prefs.getString(KEY_PENDING, null)?.split("|", limit = 3)?.takeIf { it.size == 3 }
-        val list = children(tree)
+        val list = files(tree)
         val failed = ArrayList<String>()
         for (c in list) {
-            if (c.isDir || !isLeftover(c.name)) continue
+            if (!isLeftover(c.name)) continue
             try {
                 val target = c.name.dropLast(4)
                 if (pending != null && norm(pending[0]) == norm(c.name) && pending[1].toLongOrNull() == c.size &&
@@ -158,8 +171,8 @@ class Pen(private val context: Context) {
 
     fun list(): List<PenFile> {
         val tree = treeUri()
-        return children(tree)
-            .filter { !it.isDir && isPenFile(it.name) }
+        return files(tree)
+            .filter { isPenFile(it.name) }.distinctBy { norm(it.name) }
             .map { PenFile(it.name, it.size, readHeader(tree, it)) }
     }
 
@@ -186,9 +199,10 @@ class Pen(private val context: Context) {
     private fun installLocked(source: File, name: String, onProgress: (Long, Long) -> Unit) {
         if (!isPenFile(name)) throw IOException("\"$name\" is not a supported file type. Nothing was changed.")
         val tree = treeUri()
-        val root = rootUri(tree)
+        val root = children(tree)
+        val folder = folderId(root, name)?.let { docUri(tree, it) } ?: rootUri(tree)
         val total = source.length()
-        val before = children(tree)
+        val before = files(tree, root)
         val old = find(before, name)
         val target = old?.name ?: name // keep the name the pen file has
         val tmpName = "$target.tmp"
@@ -197,7 +211,7 @@ class Pen(private val context: Context) {
         find(before, tmpName)?.let { deleteChild(tree, it) }
 
         val tmpUri = io("Creating $tmpName") {
-            DocumentsContract.createDocument(resolver, root, "application/octet-stream", tmpName)
+            DocumentsContract.createDocument(resolver, folder, "application/octet-stream", tmpName)
         } ?: throw IOException("Creating $tmpName: the pen refused to create the file.")
 
         try {
@@ -277,7 +291,7 @@ class Pen(private val context: Context) {
 
     private fun deleteLocked(name: String) {
         val tree = treeUri()
-        val c = find(children(tree), name) ?: return // already gone
+        val c = find(files(tree), name) ?: return // already gone
         deleteChild(tree, c)
     }
 

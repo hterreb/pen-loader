@@ -11,6 +11,11 @@ val PEN_EXTENSIONS = setOf("gme", "kii", "ouf", "mp3", "wav", "ogg", "bnl", "ap4
 fun isPenFile(name: String): Boolean =
     !name.startsWith(".") && name.substringAfterLast('.', "").lowercase(Locale.ROOT) in PEN_EXTENSIONS
 
+fun isZip(name: String): Boolean = name.endsWith(".zip", ignoreCase = true)
+
+/** Some pens read a file type only from a folder of its own. The app uses this folder when it is on the pen, else the root. */
+val PEN_FOLDERS = mapOf("kii" to "book", "ap4" to "AP4")
+
 /** The https address for user input such as "example.org/audio", or null when it is not a usable address. */
 fun normalizeAddress(input: String): String? {
     val s = input.trim()

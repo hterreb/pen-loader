@@ -265,4 +265,15 @@ class CatalogTest {
         assertEquals(listOf("book 1", "book 2", "book 3", "book 4"), c.refresh(root).map { it.title })
         assertEquals(listOf(root, "$root?page=2", "$root?page=3", "$root?page=4"), asked)
     }
+
+    @Test fun zipLinksShowTheAudioFilesInTheArchive() {
+        val html = "<title>Files</title><a href='/dl/1.zip'>Book One <b>Jetzt downloaden</b> Neu</a><a href='/dl/2.zip'>Manual</a>"
+        val c = Catalog(tmp.root.resolve("zip.json"), { html }, listPageGapMs = 0, fetchZip = { u ->
+            if (u.endsWith("1.zip")) listOf(CatalogFile("$u#1.kii", "1.kii", null, null, 9)) else emptyList()
+        })
+        val (book, manual) = c.refresh("https://example.org/files")
+        assertEquals("Book One" to emptyList<CatalogFile>(), book.title to book.files)
+        assertEquals(listOf("1.kii"), c.resolve(book).files.map { it.filename })
+        assertEquals(emptyList<CatalogFile>(), c.resolve(manual).files) // resolved and empty: not shown
+    }
 }

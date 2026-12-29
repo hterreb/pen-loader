@@ -15,6 +15,7 @@ Use only files that you have the right to use.
 ## What the app does
 
 - Copies audio files from the phone to the pen. File types: gme, kii, ouf, mp3, wav, ogg, bnl, ap4.
+  If the pen has the folder `book` (kii) or `AP4` (ap4), the file goes there.
 - Lists the audio files on the pen, deletes a file from the pen and shows the free space.
 - Optional: you tap "Find catalogs" and choose one, type the address of a web page with audio files, or start a web search and tap a result.
   Then the app searches the catalog by title or article number, downloads a file and copies it to the pen. The app holds no catalog address:

@@ -19,7 +19,7 @@ Pen Loader: Audio Pen Files
 Copy audio files from your phone to an audio pen over USB OTG.
 ```
 
-### Full description (2744 / 4000 characters)
+### Full description (2824 / 4000 characters)
 
 ```text
 Pen Loader puts audio files on an audio pen. An audio pen is a talking pen for books. The pen plays the files when you touch a book.
@@ -35,7 +35,7 @@ WHAT YOU CAN DO
 - Optional: check if the files on the pen are up to date with the catalog.
 
 FILE TYPES
-The app lists, copies and deletes these file types: gme, kii, ouf, mp3, wav, ogg, bnl and ap4. The app does not change other files on the pen.
+The app lists, copies and deletes these file types: gme, kii, ouf, mp3, wav, ogg, bnl and ap4. If a catalog offers a ZIP archive, the app unpacks the audio file on the phone. The app does not change other files on the pen.
 
 SAFE COPY
 The app writes a copy to a temporary file first, checks it, and only then replaces the old file. If a copy fails, the old file stays on the pen.
@@ -68,7 +68,7 @@ Pen Loader: Hörstift-Dateien
 Audiodateien per USB-OTG vom Handy auf den Hörstift kopieren.
 ```
 
-### Full description (3147 / 4000 characters)
+### Full description (3236 / 4000 characters)
 
 ```text
 Pen Loader bringt Audiodateien auf einen Hörstift. Ein Hörstift ist ein sprechender Stift für Bücher. Er spielt die Dateien ab, wenn Sie ein Buch berühren.
@@ -84,7 +84,7 @@ DAS KÖNNEN SIE TUN
 - Optional: prüfen, ob die Dateien auf dem Stift noch mit dem Katalog übereinstimmen und aktuell sind.
 
 DATEITYPEN
-Die App zeigt, kopiert und löscht diese Dateitypen: gme, kii, ouf, mp3, wav, ogg, bnl und ap4. Andere Dateien auf dem Stift ändert die App nicht.
+Die App zeigt, kopiert und löscht diese Dateitypen: gme, kii, ouf, mp3, wav, ogg, bnl und ap4. Wenn ein Katalog ein ZIP-Archiv anbietet, entpackt die App die Audiodatei auf dem Handy. Andere Dateien auf dem Stift ändert die App nicht.
 
 SICHER KOPIEREN
 Die App schreibt zuerst eine temporäre Kopie, prüft sie und ersetzt erst dann die alte Datei. Wenn ein Kopiervorgang fehlschlägt, bleibt die alte Datei auf dem Stift.

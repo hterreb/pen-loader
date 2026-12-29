@@ -44,14 +44,16 @@ private val BASE = Regex("""<base\s[^>]*?href\s*=\s*(?:"([^"]*)"|'([^']*)')""", 
 private val TITLE = Regex("""<title[^>]*>(.*?)</title>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
 private val PAGE_NUMBER = Regex("""(?<=[?&]page=)\d+""")
 private const val MAX_LIST_PAGES = 50
+private val BUTTON_TEXT = Regex("""\s*\bJetzt (?:downloaden|herunterladen)\b.*$""", RegexOption.IGNORE_CASE)
 private val GENERIC_TEXT = setOf("download", "hier", "here", "herunterladen", "link", "click here", "hier klicken", "st\u00e1hnout")
 
-/** [getText] and [fetchGme] are test seams. */
+/** [getText], [fetchGme] and [fetchZip] are test seams. */
 class Catalog(
     private val cacheFile: File,
     private val getText: (String) -> String = ::httpGetText,
     private val fetchGme: (String) -> RemoteGme = ::fetchRemoteGme,
     private val listPageGapMs: Long = 1000,
+    private val fetchZip: (String) -> List<CatalogFile> = ::fetchZipFiles,
 ) {
     private class Cache(val address: String, val entries: List<CatalogEntry>)
 
@@ -89,15 +91,16 @@ class Catalog(
     }
 
     /**
-     * Blocks. Reads the sub-page of [entry] (one request), reads size and header of each file, and stores the result.
+     * Blocks. Reads the sub-page of [entry] (one request) or the file list of its ZIP archive, reads size and header of each file, and stores the result.
      * An entry without files is stored as empty, also when its link is dead or is not a web page: a later try would
      * give the same answer. Any other failure throws and leaves the entry unresolved.
      * [flush] false is for the background fill: the file is written only every [SAVE_EVERY] pages.
      */
     fun resolve(entry: CatalogEntry, flush: Boolean = true): CatalogEntry {
-        val urls = if (isPenFile(filenameFromUrl(entry.pageId))) listOf(entry.pageId)
+        val zip = isZip(filenameFromUrl(entry.pageId))
+        val urls = if (zip) emptyList() else if (isPenFile(filenameFromUrl(entry.pageId))) listOf(entry.pageId)
         else anchors(entry.pageId, pageText(entry.pageId)).map { it.first }.filter { isPenFile(filenameFromUrl(it)) }.distinct()
-        val files = urls.mapNotNull { u ->
+        val files = if (zip) zipFiles(entry.pageId) else urls.mapNotNull { u ->
             try {
                 fetchGme(u).let { CatalogFile(u, filenameFromUrl(u), it.header?.productId, it.header?.date, it.size) }
             } catch (e: HttpStatusException) {
@@ -114,6 +117,12 @@ class Catalog(
             }
         }
         return done
+    }
+
+    private fun zipFiles(url: String): List<CatalogFile> = try {
+        fetchZip(url)
+    } catch (e: HttpStatusException) {
+        if (e.code == 404) emptyList() else throw e
     }
 
     private fun pageText(url: String): String = try {
@@ -152,12 +161,14 @@ class Catalog(
         val category = pageTitle(html) ?: self.host
         val first = anchors(address, html)
         val links = first + otherPages(self, first.map { it.first }).flatMap { Thread.sleep(listPageGapMs); anchors(it, getText(it)) }
-        val direct = links.filter { isPenFile(filenameFromUrl(it.first)) }.groupBy({ it.first }, { it.second }).map { (u, texts) ->
+        val direct = links.filter { isPenFile(filenameFromUrl(it.first)) || isZip(filenameFromUrl(it.first)) }.groupBy({ it.first }, { it.second.replace(BUTTON_TEXT, "") }).map { (u, texts) ->
             val text = texts.firstOrNull { it.lowercase(Locale.ROOT) !in GENERIC_TEXT && it.isNotEmpty() }
             val title = text ?: filenameFromUrl(u).substringBeforeLast('.').replace('_', ' ').let(::tidy)
-            CatalogEntry(u, title, emptyList(), category, listOf(CatalogFile(u, filenameFromUrl(u), null, null, null)), resolved = false)
+            // The files in a ZIP archive are known when the entry is resolved.
+            val files = if (isZip(filenameFromUrl(u))) emptyList() else listOf(CatalogFile(u, filenameFromUrl(u), null, null, null))
+            CatalogEntry(u, title, emptyList(), category, files, resolved = false)
         }
-        val subs = subPages(self, links.filter { !isPenFile(filenameFromUrl(it.first)) }, category)
+        val subs = subPages(self, links.filter { !isPenFile(filenameFromUrl(it.first)) && !isZip(filenameFromUrl(it.first)) }, category)
         if (direct.isEmpty() && subs.isEmpty()) throw IOException("No audio files found at this address")
         return direct + subs
     }
