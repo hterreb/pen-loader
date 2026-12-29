@@ -197,5 +197,5 @@ The app is polite to the catalog server: normal HTML pages only, one request at 
 4. Catalog: **chosen by the user** by address or by a web search that the user starts. No list of catalogs in the app. No catalog is required.
 5. File types: gme, kii, ouf, mp3, wav, ogg, bnl, ap4.
 6. App ID: **`page.chaser.penloader`** (owner decision, 2026-12-28). It cannot change after the first Play upload.
-7. Distribution: **Google Play**, developer "Chaser Studios Lutz Berreth". Privacy page on GitHub Pages (`docs/`).
+7. Distribution: **Google Play**, developer "chaser studios - lutz berreth". Privacy page on GitHub Pages (`docs/`).
 8. Build: v1 is built (2026-12-27). `ROADMAP.md` shows the status. The manual tests with the real pen are open.

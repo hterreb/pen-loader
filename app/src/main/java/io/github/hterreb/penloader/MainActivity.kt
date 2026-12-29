@@ -739,7 +739,7 @@ fun MainScreen(vm: MainViewModel, onSelectPen: () -> Unit, onAddFiles: () -> Uni
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Version $version")
-                    Text("Developer: Chaser Studios Lutz Berreth")
+                    Text("Developer: chaser studios - lutz berreth")
                     Text("Pen Loader is an independent app. It is not affiliated with any pen maker or publisher. Files from a catalog come from the servers of that catalog.")
                 }
             },
