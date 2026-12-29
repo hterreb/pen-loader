@@ -66,7 +66,7 @@ OWNER DECIDES (risk 2): the form must match the privacy policy. Both say the sam
 Risk 3: the app is generic and the user can type any address. The listing says that the app contains no audio file.
 The app holds no catalog name or address. But the developer publishes the list on pen.chaser.page, and the app shows the live
 title of each page in it. So a name of a pen maker can appear on the screen, and a reviewer can ask about it. Answer: the list links to
-public download pages of the operators, and the files come from their servers. The owner chose this list on 2026-12-29.
+public download pages of several pen makers and publishers, and the files come from their servers. The owner chose this list on 2026-12-29.
 A web search result page can show any site: the app only reads pages that the user taps, and only pen file types. This is outside the forms but can block the review.
 
 ## Sources (checked 2026-12-28)

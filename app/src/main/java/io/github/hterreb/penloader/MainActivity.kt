@@ -896,7 +896,7 @@ fun CatalogChooser(vm: MainViewModel) {
                 FindCatalogsButton(vm)
             }
         }
-        items(vm.listed, key = { it.address }) { c -> CatalogRow(c.label, "Tap to use this catalog", free) { vm.message = null; vm.refreshCatalog(c.address) } }
+        items(vm.listed, key = { it.address }) { c -> CatalogRow(c.label, if (c.supported) "Tap to use this catalog" else "Not supported yet", free && c.supported) { vm.message = null; vm.refreshCatalog(c.address) } }
         item(key = "other") { Text("Other catalogs", Modifier.padding(start = 12.dp, end = 12.dp, top = 24.dp), style = MaterialTheme.typography.titleSmall) }
         item(key = "field") {
             OutlinedTextField(

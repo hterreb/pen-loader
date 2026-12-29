@@ -33,11 +33,11 @@ class CatalogsTest {
 
     @Test fun catalogListGivesLiveTitles() {
         val pages = mapOf(
-            CATALOG_LIST_URL to "# comment\n\nhttps://example.org/audio\r\nhttps://example.org/audio\nftp://x.org\nhttps://down.example.net/a\n",
+            CATALOG_LIST_URL to "# comment\n\nhttps://example.org/audio\r\nhttps://example.org/audio\nftp://x.org\nhttps://down.example.net/a unsupported\n",
             "https://example.org/audio" to "<html><title>\n Story&reg; Audio </title>",
         )
         assertEquals(
-            listOf(ListedCatalog("https://example.org/audio", "Story\u00ae Audio"), ListedCatalog("https://down.example.net/a", "down.example.net")),
+            listOf(ListedCatalog("https://example.org/audio", "Story\u00ae Audio"), ListedCatalog("https://down.example.net/a", "down.example.net", supported = false)),
             loadCatalogList { pages[it] ?: throw java.io.IOException("down") },
         )
     }

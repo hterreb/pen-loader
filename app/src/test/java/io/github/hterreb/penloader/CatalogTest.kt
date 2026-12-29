@@ -255,4 +255,14 @@ class CatalogTest {
         assertEquals(emptyList<CatalogEntry>(), c.load())
         assertTrue(c.isStale())
     }
+
+    @Test fun listWithPagesIsReadCompletely() {
+        val root = "https://example.org/files"
+        fun page(n: Int) = "<title>Files</title><a href='https://cdn.example.net/book_$n.bnl'>St\u00e1hnout</a>" +
+            "<a href='/files?page=2'>2</a><a href='/files?page=4'>4</a><a href='/other?page=9'>9</a>"
+        val asked = mutableListOf<String>()
+        val c = Catalog(tmp.root.resolve("paged.json"), { u -> asked += u; page(u.substringAfter("page=", "1").toInt()) }, listPageGapMs = 0)
+        assertEquals(listOf("book 1", "book 2", "book 3", "book 4"), c.refresh(root).map { it.title })
+        assertEquals(listOf(root, "$root?page=2", "$root?page=3", "$root?page=4"), asked)
+    }
 }

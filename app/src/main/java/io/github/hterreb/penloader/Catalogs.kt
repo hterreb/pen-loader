@@ -3,6 +3,7 @@ package io.github.hterreb.penloader
 import java.io.IOException
 import java.net.URL
 import java.util.Locale
+import java.util.stream.Collectors
 
 /** File types that the app lists, copies and deletes. It never changes other files on the pen. */
 val PEN_EXTENSIONS = setOf("gme", "kii", "ouf", "mp3", "wav", "ogg", "bnl", "ap4")
@@ -26,19 +27,21 @@ fun normalizeAddress(input: String): String? {
     return "https://$rest"
 }
 
-/** The list of catalog addresses, one per line. It is not in the app or in this repository. */
+/**
+ * The list of catalogs, one per line: the address, then "unsupported" when the app cannot read this catalog yet.
+ * It is not in the app or in this repository.
+ */
 const val CATALOG_LIST_URL = "https://pen.chaser.page/catalogs.txt"
 
-/** The usable addresses in [text]. Blank lines and lines that start with # are ignored. */
-fun catalogAddresses(text: String): List<String> =
-    text.lines().filter { !it.trim().startsWith("#") }.mapNotNull(::normalizeAddress).distinct()
-
 /** A catalog of the list: [label] is the title of its page, read live, or the host name when the page does not load. */
-data class ListedCatalog(val address: String, val label: String)
+data class ListedCatalog(val address: String, val label: String, val supported: Boolean = true)
 
-/** Blocks. Loads the list and then the title of each page in it. */
+/** Blocks. Loads the list and then, at the same time, the title of each page in it. Lines without a usable address are ignored. */
 fun loadCatalogList(getText: (String) -> String = ::httpGetText): List<ListedCatalog> =
-    catalogAddresses(getText(CATALOG_LIST_URL)).map { a ->
-        val title = try { pageTitle(getText(a)) } catch (e: IOException) { null }
-        ListedCatalog(a, title ?: URL(a).host)
-    }
+    getText(CATALOG_LIST_URL).lines().mapNotNull { line ->
+        val words = line.trim().split(Regex("\\s+"))
+        normalizeAddress(words[0])?.let { ListedCatalog(it, URL(it).host, words.getOrNull(1) != "unsupported") }
+    }.distinctBy { it.address }.parallelStream().map { c ->
+        val title = try { pageTitle(getText(c.address)) } catch (e: IOException) { null }
+        if (title == null) c else c.copy(label = title)
+    }.collect(Collectors.toList())

@@ -42,13 +42,16 @@ private val FIVE_DIGITS = Regex("""(?<!\d)\d{5}(?!\d)""")
 private val ANCHOR = Regex("""<a\s[^>]*?href\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*>(.*?)</a>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
 private val BASE = Regex("""<base\s[^>]*?href\s*=\s*(?:"([^"]*)"|'([^']*)')""", RegexOption.IGNORE_CASE)
 private val TITLE = Regex("""<title[^>]*>(.*?)</title>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
-private val GENERIC_TEXT = setOf("download", "hier", "here", "herunterladen", "link", "click here", "hier klicken")
+private val PAGE_NUMBER = Regex("""(?<=[?&]page=)\d+""")
+private const val MAX_LIST_PAGES = 50
+private val GENERIC_TEXT = setOf("download", "hier", "here", "herunterladen", "link", "click here", "hier klicken", "st\u00e1hnout")
 
 /** [getText] and [fetchGme] are test seams. */
 class Catalog(
     private val cacheFile: File,
     private val getText: (String) -> String = ::httpGetText,
     private val fetchGme: (String) -> RemoteGme = ::fetchRemoteGme,
+    private val listPageGapMs: Long = 1000,
 ) {
     private class Cache(val address: String, val entries: List<CatalogEntry>)
 
@@ -72,7 +75,7 @@ class Catalog(
     fun unresolved(): List<CatalogEntry> = load().filter { !it.resolved }
 
     /**
-     * Blocks. Sends one request: the HTML page at [address]. Its sub-pages and direct file links become entries.
+     * Blocks. Reads the HTML page at [address] and its other list pages. Sub-pages and direct file links become entries.
      * Entries that are still there keep their known files. On an exception the old cache and its address are
      * untouched. Entries of another address do not count as old.
      */
@@ -147,7 +150,8 @@ class Catalog(
         val html = getText(address)
         val self = URL(address)
         val category = pageTitle(html) ?: self.host
-        val links = anchors(address, html)
+        val first = anchors(address, html)
+        val links = first + otherPages(self, first.map { it.first }).flatMap { Thread.sleep(listPageGapMs); anchors(it, getText(it)) }
         val direct = links.filter { isPenFile(filenameFromUrl(it.first)) }.groupBy({ it.first }, { it.second }).map { (u, texts) ->
             val text = texts.firstOrNull { it.lowercase(Locale.ROOT) !in GENERIC_TEXT && it.isNotEmpty() }
             val title = text ?: filenameFromUrl(u).substringBeforeLast('.').replace('_', ' ').let(::tidy)
@@ -176,6 +180,20 @@ private fun anchors(address: String, html: String): List<Pair<String, String>> {
         out += https(unwrapSafeLink(url.toString())).substringBefore('#') to tidy(plainText(m.groupValues[3]))
     }
     return out
+}
+
+/**
+ * The other pages of a list that is split into pages: the links in [links] to the same path with "page=<number>" in the
+ * query. A list often links only the next and the last pages, so all numbers up to the highest one count.
+ */
+private fun otherPages(self: URL, links: List<String>): List<String> {
+    val paged = links.filter { u ->
+        val url = try { URL(u) } catch (e: MalformedURLException) { return@filter false }
+        url.host.equals(self.host, ignoreCase = true) && url.path == self.path && PAGE_NUMBER.containsMatchIn(u)
+    }
+    fun number(u: String) = PAGE_NUMBER.find(u)!!.value.toIntOrNull() ?: 0
+    val last = paged.maxByOrNull(::number) ?: return emptyList()
+    return (2..minOf(number(last), MAX_LIST_PAGES)).map { PAGE_NUMBER.replace(last, it.toString()) }
 }
 
 /**
