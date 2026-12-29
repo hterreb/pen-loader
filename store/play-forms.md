@@ -24,13 +24,13 @@
 | 2 | App access | "All functionality is available without special access." No login details | No account and no login in the code. OWNER DECIDES: add a note for the reviewer that a USB audio pen is needed to test the copy function. |
 | 3 | Ads | "No, my app does not contain ads" | No ad SDK, no ad code. |
 | 4 | Content rating (IARC questionnaire) | Category: "Utility, Productivity, Communication or Other". Violence, sexual content, language, controlled substances, gambling, user-generated content, location sharing, digital purchases: all "No". Expected result: lowest rating | The app is a file copy tool. It shows only file names and sizes. OWNER DECIDES: answer the internet-access question as the live form words it. The user can type any catalog address or search the web, but the app only lists and downloads audio file types. The WebView shows only the result page of the search engine. A tap on a result does not open the page. |
-| 5 | Target audience and content | Age group: 18 and over only. The app is not designed for children | The app is a tool for parents and adults who load audio onto a pen. Only "18 and over" avoids the Families policy. OWNER DECIDES: if you add younger groups, the Families policy applies and the form asks more questions. |
+| 5 | Target audience and content | Age group: 18 and over only. The app is not designed for children | The app is a tool for parents and adults who load audio onto a pen. Only "18 and over" avoids the Families policy. Decided by the owner on 2026-12-29. |
 | 6 | News apps | "My app is not a news app" | No news content. |
 | 7 | Data safety | See "Data safety form" below | |
 | 8 | Government apps | "No" | The app has no link to a government body. |
 | 9 | Financial features | "My app doesn't provide any financial features" | No payments, no purchases. Every app must submit this form. |
 | 10 | Health | "My app does not have any health features" | No health data. Every app must submit this form. |
-| 11 | Category and tags | Type: App. Category: Tools. Tags: choose from the list the tags for file management, audio and utilities | The app copies, lists and deletes files. OWNER DECIDES: "Music & Audio" is also possible, but Google may then expect a player. The app does not play audio. |
+| 11 | Category and tags | Type: App. Category: Tools. Tags: choose from the list the tags for file management, audio and utilities | The app copies, lists and deletes files. Decided by the owner on 2026-12-29. |
 | 12 | Contact details | Email: the support address (the same as in the privacy policy). Website: `https://hterreb.github.io/pen-loader/`. Phone: optional | The email is public on the listing. OWNER DECIDES: the address, and if you give a phone number. |
 | 13 | Permissions declaration | Not needed | `INTERNET` is a normal permission. |
 | 14 | Advertising ID | "No" | No ad SDK, no use of the advertising ID. |
@@ -40,7 +40,7 @@
 
 Proposed answers:
 
-1. Does your app collect or share any of the required user data types? **Proposal: Yes.**
+1. Does your app collect or share any of the required user data types? **Yes.** Decided by the owner on 2026-12-29.
 2. Is all of the user data encrypted in transit? **Yes.** The app uses only https.
 3. Account creation: **The app does not allow account creation.**
 4. Can users request that their data is deleted? **No.** The developer has no data.
@@ -57,8 +57,8 @@ Reasons:
   the IP address. Each server sees it, as for any network request, and the privacy policy says so.
 - The catalog cache, the folder permission and the temporary files stay on the phone. This is not "collection".
 
-OWNER DECIDES (risk 1): Google exempts "a webview in which users are navigating the open web". With this reading, the answer to question 1 could
-be "No". The proposal is the cautious answer: a declaration that is too wide costs one line in the listing, a missing one can block the app.
+Risk 1: Google exempts "a webview in which users are navigating the open web". With this reading, the answer to question 1 could
+be "No". "Yes" is the cautious answer: a declaration that is too wide costs one line in the listing, a missing one can block the app.
 
 OWNER DECIDES (risk 2): the form must match the privacy policy. Both say the same now. Change both together.
 
