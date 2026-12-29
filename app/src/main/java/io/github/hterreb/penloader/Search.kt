@@ -7,11 +7,14 @@ import java.net.URLEncoder
 
 private const val SEARCH_HOST = "duckduckgo.com"
 
-/** The query when the field is empty. */
-fun defaultSearchText(german: Boolean) = if (german) "H\u00f6rstift Audiodateien Download" else "audio pen audio files download"
+/**
+ * The query when the user typed no text. It is German for every phone language: an English query finds sound effects
+ * of ballpoint pens. ponytail: the search engine decides the order of the results. If the order changes, change this.
+ */
+private const val DEFAULT_SEARCH = "H\u00f6rstift Serviceportal Audiodateien Download gme"
 
-/** The address of the result page of the search engine for [text]. */
-fun searchUrl(text: String) = "https://$SEARCH_HOST/?q=" + URLEncoder.encode(text.trim(), "UTF-8")
+/** The address of the result page of the search engine for [text], or for the default query when [text] is blank. */
+fun searchUrl(text: String) = "https://$SEARCH_HOST/?q=" + URLEncoder.encode(text.trim().ifEmpty { DEFAULT_SEARCH }, "UTF-8")
 
 /** What the search WebView does with a main-frame navigation. */
 sealed interface SearchNav {

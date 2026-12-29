@@ -113,9 +113,11 @@ The app is polite to the catalog server: normal HTML pages only, one request at 
 
 ## 6a. Web search
 
-- The catalog choice has one text field "Search the web or enter an address". If the text is a usable address, the row "Use <address>" starts the refresh.
-- Otherwise the button "Search the web" opens the result page of DuckDuckGo (`https://duckduckgo.com/?q=<text>`) in a WebView in the app. An empty field gives the query "audio pen audio files download" (German phone: "Hörstift Audiodateien Download"). The app sends the search text and the IP address to DuckDuckGo. The app shows this next to the button.
-- A tap on a result does not open the page. `shouldOverrideUrlLoading` takes each main-frame address outside the search engine (after its redirect link `/l/?uddg=`), closes the WebView and loads this address as the catalog.
+- Goal: two taps from the start of the app to a catalog. Tap 1: the button "Search the web". Tap 2: the first result.
+- The button is on the Pen tab while no catalog is chosen, and at the top of the catalog choice (Search tab). It opens the result page of DuckDuckGo (`https://duckduckgo.com/?q=<text>`) in a WebView in the app. The app sends the search text and the IP address to DuckDuckGo. The app shows this next to the button.
+- The catalog choice also has one text field "Other search text, or a web address". If the text is a usable address, the row "Use <address>" starts the refresh. Other text is the search text.
+- An empty field gives the query "Hörstift Serviceportal Audiodateien Download gme" for every phone language. Measured on 2026-12-29: the first result is the reference catalog. An English query found only sound effects of ballpoint pens.
+- A tap on a result does not open the page. `shouldOverrideUrlLoading` takes each main-frame address outside the search engine (after its redirect link `/l/?uddg=`) and loads this address as the catalog. The result page closes when the catalog is loaded. If the page has no audio files, the result page stays open and the app shows "No audio files found at this address. Tap another result."
 - WebView settings: no JavaScript (the result page works without it), no file or content access, no JavaScript interface, no location, no third-party cookies. Cookies, cache and web storage are cleared when the WebView closes.
 - Close or Back returns to the choice. An error page shows a short text.
 - The app does not try to get around a bot check of the search engine. If the check appears, the web search is not usable.

@@ -8,9 +8,8 @@ class SearchTest {
         assertEquals("https://duckduckgo.com/?q=audio+files+%C3%A4%26x", searchUrl(" audio files \u00e4&x "))
     }
 
-    @Test fun defaultTextByLanguage() {
-        assertEquals("audio pen audio files download", defaultSearchText(false))
-        assertEquals("H\u00f6rstift Audiodateien Download", defaultSearchText(true))
+    @Test fun blankTextGivesTheDefaultQuery() {
+        assertEquals("https://duckduckgo.com/?q=H%C3%B6rstift+Serviceportal+Audiodateien+Download+gme", searchUrl(" "))
     }
 
     @Test fun searchEnginePagesStay() {
