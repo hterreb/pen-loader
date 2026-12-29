@@ -19,7 +19,7 @@ Pen Loader: Audio Pen Files
 Copy audio files from your phone to an audio pen over USB OTG.
 ```
 
-### Full description (2628 / 4000 characters)
+### Full description (2630 / 4000 characters)
 
 ```text
 Pen Loader puts audio files on an audio pen. An audio pen is a talking pen for books. The pen plays the files when you touch a book.
@@ -47,7 +47,7 @@ PRIVACY
 - No account. No ads. No analytics. No tracking. No in-app purchases.
 - The app has only the INTERNET permission.
 - You choose the folder of the pen with the Android folder picker. The app can only reach this folder.
-- The app contacts no server before you choose a catalog or start a web search. If you tap "Search the web", your search text and IP address go to DuckDuckGo. After you choose a catalog, the requests go only to the servers of that catalog, also in the background while the app is open. These servers see your IP address and the User-Agent of the app.
+- The app contacts no server before you choose a catalog or start a web search. If you tap "Search the web", your search text and IP address go to Brave Search. After you choose a catalog, the requests go only to the servers of that catalog, also in the background while the app is open. These servers see your IP address and the User-Agent of the app.
 - Read the privacy policy: https://hterreb.github.io/pen-loader/privacy.html
 
 NOTES
@@ -68,7 +68,7 @@ Pen Loader: Hörstift-Dateien
 Audiodateien per USB-OTG vom Handy auf den Hörstift kopieren.
 ```
 
-### Full description (3029 / 4000 characters)
+### Full description (3031 / 4000 characters)
 
 ```text
 Pen Loader bringt Audiodateien auf einen Hörstift. Ein Hörstift ist ein sprechender Stift für Bücher. Er spielt die Dateien ab, wenn Sie ein Buch berühren.
@@ -96,7 +96,7 @@ DATENSCHUTZ
 - Kein Konto. Keine Werbung. Keine Analyse. Kein Tracking. Keine In-App-Käufe.
 - Die App hat nur die Berechtigung INTERNET.
 - Sie wählen den Ordner des Stifts mit der Android-Ordnerauswahl. Die App erreicht nur diesen Ordner.
-- Die App kontaktiert keinen Server, bevor Sie einen Katalog wählen oder eine Websuche starten. Wenn Sie „Search the web“ antippen, gehen Ihr Suchtext und Ihre IP-Adresse an DuckDuckGo. Nachdem Sie einen Katalog gewählt haben, gehen die Anfragen nur an die Server dieses Katalogs, auch im Hintergrund, solange die App geöffnet ist. Diese Server sehen Ihre IP-Adresse und den User-Agent der App.
+- Die App kontaktiert keinen Server, bevor Sie einen Katalog wählen oder eine Websuche starten. Wenn Sie „Search the web“ antippen, gehen Ihr Suchtext und Ihre IP-Adresse an Brave Search. Nachdem Sie einen Katalog gewählt haben, gehen die Anfragen nur an die Server dieses Katalogs, auch im Hintergrund, solange die App geöffnet ist. Diese Server sehen Ihre IP-Adresse und den User-Agent der App.
 - Datenschutzerklärung: https://hterreb.github.io/pen-loader/privacy.html
 
 HINWEISE

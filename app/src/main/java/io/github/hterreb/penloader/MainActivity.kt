@@ -1,5 +1,6 @@
 package io.github.hterreb.penloader
 
+import android.annotation.SuppressLint
 import android.app.Application
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -899,9 +900,9 @@ private fun clearWebData(web: WebView?) {
 
 /**
  * The result page of the search engine in a WebView. A tap on a result does not open the page: [searchNavigation]
- * takes its address and [onPick] loads it as the catalog. No JavaScript (the result page works without it), no file or
- * content access, no JavaScript interface, no location, no third-party cookies. Cookies and cache go when it closes,
- * and when it opens, in case Android stopped the app before the last close.
+ * takes its address and [onPick] loads it as the catalog. JavaScript is on, because the search engine can ask the user
+ * to pass a check that needs it. No file or content access, no JavaScript interface, no location, no third-party
+ * cookies. Cookies and cache go when it closes, and when it opens, in case Android stopped the app before the last close.
  */
 @Composable
 fun WebSearch(url: String, onPick: (String) -> Unit, onClose: () -> Unit) {
@@ -912,7 +913,8 @@ fun WebSearch(url: String, onPick: (String) -> Unit, onClose: () -> Unit) {
     var gone by remember { mutableStateOf(false) } // the web process died: only destroy() is allowed
     val web = remember {
         WebView(ctx).apply {
-            settings.javaScriptEnabled = false
+            @SuppressLint("SetJavaScriptEnabled")
+            settings.javaScriptEnabled = true
             settings.allowFileAccess = false
             settings.allowContentAccess = false
             settings.setGeolocationEnabled(false)
@@ -933,7 +935,8 @@ fun WebSearch(url: String, onPick: (String) -> Unit, onClose: () -> Unit) {
                 // Without this, Android stops the whole app when the web process dies.
                 override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean { gone = true; close(); return true }
                 override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
-                    if (request.isForMainFrame && response.statusCode >= 400) failed = true
+                    // 4xx: the search engine shows its own page, for example a check that the user can pass.
+                    if (request.isForMainFrame && response.statusCode >= 500) failed = true
                 }
             }
             clearWebData(this)

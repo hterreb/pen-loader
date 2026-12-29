@@ -30,7 +30,7 @@ The app has no list of catalogs and no catalog address. The user finds a catalog
 - No account, no ads, no analytics, no tracking, no in-app purchases, no third-party SDK.
 - The only permission is `INTERNET`. Folder access goes through the Android folder picker.
 - The app makes network requests only after the user acted. Two kinds exist:
-  - The web search starts only when the user taps "Search the web". It sends the search text and the IP address to DuckDuckGo.
+  - The web search starts only when the user taps "Search the web". It sends the search text and the IP address to Brave Search.
   - After the user chose a catalog, the requests go only to the servers of that catalog. Those servers see the IP address and the User-Agent.
 - Stored on the phone: the catalog cache, the folder permission, temporary files. Uninstall removes them.
 - The privacy policy is at https://hterreb.github.io/pen-loader/privacy.html (source: `docs/privacy.html`).
@@ -114,13 +114,15 @@ The app is polite to the catalog server: normal HTML pages only, one request at 
 ## 6a. Web search
 
 - Goal: two taps from the start of the app to a catalog. Tap 1: the button "Search the web". Tap 2: the first result.
-- The button is on the Pen tab while no catalog is chosen, and at the top of the catalog choice (Search tab). It opens the result page of DuckDuckGo (`https://duckduckgo.com/?q=<text>`) in a WebView in the app. The app sends the search text and the IP address to DuckDuckGo. The app shows this next to the button.
+- The button is on the Pen tab while no catalog is chosen, and at the top of the catalog choice (Search tab). It opens the result page of Brave Search (`https://search.brave.com/search?q=<text>`) in a WebView in the app. The app sends the search text and the IP address to Brave Search. The app shows this next to the button.
 - The catalog choice also has one text field "Other search text, or a web address". If the text is a usable address, the row "Use <address>" starts the refresh. Other text is the search text.
+- Reason for Brave Search (measured on 2026-12-29): the reference catalog was first in all 10 searches that showed results, with DuckDuckGo in 4 of 8. Startpage never showed results after a fresh install: its check did not end.
+- A result link goes to `search.brave.com/go/...`, which redirects to the page. The app takes the target of the redirect.
 - An empty field gives the query "Hörstift Serviceportal Audiodateien Download gme" for every phone language. Measured on 2026-12-29: the first result is the reference catalog. An English query found only sound effects of ballpoint pens.
-- A tap on a result does not open the page. `shouldOverrideUrlLoading` takes each main-frame address outside the search engine (after its redirect link `/l/?uddg=`) and loads this address as the catalog. The result page closes when the catalog is loaded. If the page has no audio files, the result page stays open and the app shows "No audio files found at this address. Tap another result."
-- WebView settings: no JavaScript (the result page works without it), no file or content access, no JavaScript interface, no location, no third-party cookies. Cookies, cache and web storage are cleared when the WebView closes.
+- A tap on a result does not open the page. `shouldOverrideUrlLoading` takes each main-frame address outside the search engine and loads this address as the catalog. The result page closes when the catalog is loaded. If the page has no audio files, the result page stays open and the app shows "No audio files found at this address. Tap another result."
+- WebView settings: JavaScript is on (the check of the search engine needs it), no file or content access, no JavaScript interface, no location, no third-party cookies. Cookies, cache and web storage are cleared when the WebView closes.
 - Close or Back returns to the choice. An error page shows a short text.
-- The app does not try to get around a bot check of the search engine. If the check appears, the web search is not usable.
+- The app does not try to get around a bot check of the search engine. If the check appears, the user passes it in the WebView (a tap on "Verify") and then sees the results. Seen on 2026-12-29 after many test searches from one connection.
 
 ## 7. Update check
 

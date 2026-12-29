@@ -8,8 +8,8 @@
 
 - Manifest: one permission, `INTERNET`. No `MANAGE_EXTERNAL_STORAGE`, no other permission. `allowBackup="false"`.
 - Folder access: Android folder picker (`ACTION_OPEN_DOCUMENT_TREE`). The app keeps the folder permission.
-- Network: no request before the user starts a web search or chooses a catalog. (a) The user taps "Search the web": a WebView loads the result page of DuckDuckGo. The search text
-  and the IP address go to DuckDuckGo. (b) After the user chose a catalog: HTML page requests (in the background one at a time, 5 seconds apart, only while the app is open),
+- Network: no request before the user starts a web search or chooses a catalog. (a) The user taps "Search the web": a WebView loads the result page of Brave Search. The search text
+  and the IP address go to Brave Search. (b) After the user chose a catalog: HTML page requests (in the background one at a time, 5 seconds apart, only while the app is open),
   file header requests and downloads, only to the servers of that catalog. Header sent: a neutral `User-Agent` (`Http.kt`).
   The app has no list of catalogs and no catalog address.
 - On the phone: catalog cache (`filesDir/catalog.json`), temporary `.part` files in `cacheDir`, the folder permission in
@@ -50,9 +50,9 @@ Proposed answers:
 
 Reasons:
 
-- Google defines "collect" as sending data off the device. If the user taps "Search the web", the app sends the search text to DuckDuckGo.
+- Google defines "collect" as sending data off the device. If the user taps "Search the web", the app sends the search text to Brave Search.
 - Google does not count a transfer as "shared" when the user starts it and expects it. The button and the note below it say where the text goes.
-- The app does not know how long DuckDuckGo keeps the text. So "ephemeral" cannot be claimed.
+- The app does not know how long Brave Search keeps the text. So "ephemeral" cannot be claimed.
 - Google says that the developer must disclose IP addresses by how the app uses them, for example for a location. Pen Loader does not use
   the IP address. Each server sees it, as for any network request, and the privacy policy says so.
 - The catalog cache, the folder permission and the temporary files stay on the phone. This is not "collection".
