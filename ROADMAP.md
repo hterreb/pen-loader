@@ -35,7 +35,7 @@ T0 to T5 run in parallel. Each task has its own git worktree and branch. The ope
 2. Use only Compose and the Android/Java standard library. Tests can use JUnit 4 and `org.json:json`.
 3. The UI text is English, as in the spec.
 4. Do not use the brand name of a pen or a publisher in the code, the docs, the store listing, the app name, the icon or the User-Agent.
-   The app has no list of catalogs. The user finds a catalog with the web search.
+   The app holds no name and no address of a catalog. It loads the list from pen.chaser.page (SPEC.md, section 6a).
 5. A task is done when the project compiles, its tests pass and its commit is on its branch.
 
 ## Test status (2026-12-27)

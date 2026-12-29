@@ -32,10 +32,10 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.95em}
 <p class="muted">Date: 29 December 2026. Applies to the Android app Pen Loader, version 1.2 (app ID <code>page.chaser.penloader</code>).</p>
 
 <h2>1. Controller</h2>
-<p>chaser studios, Germany.<br>Contact: hello@pen.chaser.page</p>
+<p>chaser studios, Germany.<br>Contact: hello@pen.chaser.page<br>Name and address: <a href="https://chaser.page/imprint/#en">imprint</a></p>
 
 <h2>2. Short version</h2>
-<p>The app has no account, no ads, no analytics and no tracking. The developer does not receive any data from the app. The app has only the INTERNET permission.</p>
+<p>The app has no account, no ads, no analytics and no tracking. If you tap "Find catalogs", the app loads a list from the server of the developer. This server sees your IP address, like every web server. The developer stores no data about you. The app has only the INTERNET permission.</p>
 
 <h2>3. What the app stores on your phone</h2>
 <ul>
@@ -46,24 +46,25 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.95em}
 <p>The app does not read your contacts, location, photos or other files. It reads only the files that you choose to copy and the pen folder that you chose. All of this stays on your phone. The developer cannot see it.</p>
 
 <h2>4. What leaves the phone, and to whom</h2>
-<p>The app contacts no server before you start a web search or choose a catalog. There are two kinds of requests.</p>
-<p><strong>Web search.</strong> The app has no list of catalogs. If you tap "Search the web", the app shows the result page of Brave Search (search.brave.com) inside the app. The app sends your search text and your IP address to Brave Search, and Brave Search sees the User-Agent of the WebView. Brave Search is responsible for its own processing. Read its privacy policy. The app starts no search by itself. The web view runs the JavaScript of the search page, for example for a check that you are not a bot. The app deletes the cookies and the cache of the web view when you close it. If Android stops the app before that, the app deletes them at the next web search. When you tap a result, the app does not open the page. It takes the web address and uses it as the catalog.</p>
-<p><strong>Catalog.</strong> After you chose a catalog, by typing its address or by tapping a search result, the requests go only to the servers of that catalog (the address you chose and the file servers that it points to). They are: page requests, file downloads and checks of the file date and size. While the app is open, it reads the pages of the catalog in the background, one at a time and at least 5 seconds apart. A page that you ask for with a tap loads at once. If the stored catalog is older than 7 days, the app loads it again when you open the app. When the app is not open, it sends no requests.</p>
+<p>The app contacts no server before you tap "Find catalogs", start a web search or choose a catalog. There are three kinds of requests.</p>
+<p><strong>Catalog list.</strong> If you tap "Find catalogs", the app loads a list of web addresses from pen.chaser.page. This is a server of the developer, hosted by Cloudflare. The app then loads each page in the list once from its own server, to show you its title. These servers see your IP address and the User-Agent of the app. The app sends no other data. The developer keeps no log of these requests. Cloudflare processes the IP address to deliver the list and to protect its network, also on servers outside the EU.</p>
+<p><strong>Web search.</strong> If you tap "Search the web", the app shows the result page of Brave Search (search.brave.com) inside the app. The app sends your search text and your IP address to Brave Search, and Brave Search sees the User-Agent of the WebView. Brave Search is responsible for its own processing. Read its privacy policy. The app starts no search by itself. The web view runs the JavaScript of the search page, for example for a check that you are not a bot. The app deletes the cookies and the cache of the web view when you close it. If Android stops the app before that, the app deletes them at the next web search. When you tap a result, the app does not open the page. It takes the web address and uses it as the catalog.</p>
+<p><strong>Catalog.</strong> After you chose a catalog, by tapping it in the list, by typing its address or by tapping a search result, the requests go only to the servers of that catalog (the address you chose and the file servers that it points to). They are: page requests, file downloads and checks of the file date and size. While the app is open, it reads the pages of the catalog in the background, one at a time and at least 5 seconds apart. A page that you ask for with a tap loads at once. If the stored catalog is older than 7 days, the app loads it again when you open the app. When the app is not open, it sends no requests.</p>
 <p>The catalog servers see your IP address and the User-Agent of the app (a neutral name with the app name). They can see what you request. The operator of the catalog is responsible for its own server logs. Read the privacy policy of that operator. The developer of Pen Loader does not run these servers and does not receive this data.</p>
 <p>The app sends no other data. It does not send your files to any server. It uses no third-party SDK.</p>
 <p>This web page is hosted on GitHub Pages. The host can log the IP address of visitors of this page. The app does not open this page by itself.</p>
 
 <h2>5. Legal basis (GDPR)</h2>
-<p>The developer does not process personal data of app users. The processing on your phone is under your control. Where the use of the app involves data processing, the basis is Art. 6(1)(b) GDPR (providing the function that you request) and, for the network requests, your choice of a catalog or your web search. The processing at the catalog servers and at Brave Search falls under the responsibility of their operators.</p>
+<p>The developer processes your IP address only to deliver the catalog list, when you ask for it. The basis is Art. 6(1)(b) GDPR (providing the function that you request). The processing on your phone is under your control. All other network requests start with your choice of a catalog or your web search. The processing at the catalog servers and at Brave Search falls under the responsibility of their operators.</p>
 
 <h2>6. Your rights</h2>
-<p>You have the right of access (Art. 15), rectification (Art. 16), erasure (Art. 17), restriction (Art. 18), data portability (Art. 20) and objection (Art. 21) under the GDPR. You can complain to a data protection authority (Art. 77), for example in your country of residence. Because the developer holds no data about you, most of these rights have nothing to act on. For data at a catalog server, contact the operator of that server.</p>
+<p>You have the right of access (Art. 15), rectification (Art. 16), erasure (Art. 17), restriction (Art. 18), data portability (Art. 20) and objection (Art. 21) under the GDPR. You can complain to a data protection authority (Art. 77), for example in your country of residence. Because the developer stores no data about you, most of these rights have nothing to act on. For data at a catalog server, contact the operator of that server.</p>
 
 <h2>7. Deletion</h2>
 <p>Uninstall the app. Android then deletes the catalog cache and the temporary files. The folder permission ends. Files that you copied to the pen stay on the pen until you delete them.</p>
 
 <h2>8. Children</h2>
-<p>The app is a tool for adults, for example parents who load audio files onto a pen. It is not meant for children under 18. The app collects no personal data from anyone.</p>
+<p>The app is a tool for adults, for example parents who load audio files onto a pen. It is not meant for children under 18. The developer stores no personal data about anyone.</p>
 
 <h2>9. Changes</h2>
 <p>If the app changes in a way that affects this policy, the developer updates this page and its date.</p>
@@ -74,10 +75,10 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.95em}
 <p class="muted">Stand: 29. Dezember 2026. Gilt für die Android-App Pen Loader, Version 1.2 (App-ID <code>page.chaser.penloader</code>).</p>
 
 <h2>1. Verantwortlicher</h2>
-<p>chaser studios, Deutschland.<br>Kontakt: hello@pen.chaser.page</p>
+<p>chaser studios, Deutschland.<br>Kontakt: hello@pen.chaser.page<br>Name und Anschrift: <a href="https://chaser.page/de/impressum/">Impressum</a></p>
 
 <h2>2. Kurzfassung</h2>
-<p>Die App hat kein Konto, keine Werbung, keine Analyse und kein Tracking. Der Entwickler erhält keine Daten aus der App. Die App hat nur die Berechtigung INTERNET.</p>
+<p>Die App hat kein Konto, keine Werbung, keine Analyse und kein Tracking. Wenn Sie „Find catalogs“ antippen, lädt die App eine Liste vom Server des Entwicklers. Dieser Server sieht Ihre IP-Adresse, wie jeder Webserver. Der Entwickler speichert keine Daten über Sie. Die App hat nur die Berechtigung INTERNET.</p>
 
 <h2>3. Was die App auf Ihrem Handy speichert</h2>
 <ul>
@@ -88,24 +89,25 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.95em}
 <p>Die App liest weder Ihre Kontakte noch Ihren Standort, Ihre Fotos oder andere Dateien. Sie liest nur die Dateien, die Sie zum Kopieren auswählen, und den Stift-Ordner, den Sie gewählt haben. Das alles bleibt auf Ihrem Handy. Der Entwickler kann es nicht sehen.</p>
 
 <h2>4. Was das Handy verlässt, und an wen</h2>
-<p>Die App kontaktiert keinen Server, bevor Sie eine Websuche starten oder einen Katalog wählen. Es gibt zwei Arten von Anfragen.</p>
-<p><strong>Websuche.</strong> Die App hat keine Liste von Katalogen. Wenn Sie „Search the web“ antippen, zeigt die App die Ergebnisseite von Brave Search (search.brave.com) in der App an. Die App sendet Ihren Suchtext und Ihre IP-Adresse an Brave Search, und Brave Search sieht den User-Agent der WebView. Brave Search ist für seine eigene Verarbeitung verantwortlich. Lesen Sie dessen Datenschutzerklärung. Die App startet keine Suche von selbst. Die Webansicht führt das JavaScript der Suchseite aus, zum Beispiel für eine Prüfung, dass Sie kein Bot sind. Die App löscht die Cookies und den Cache der Webansicht, wenn Sie sie schließen. Wenn Android die App vorher beendet, löscht die App sie bei der nächsten Websuche. Wenn Sie ein Ergebnis antippen, öffnet die App die Seite nicht. Sie übernimmt die Webadresse und nutzt sie als Katalog.</p>
-<p><strong>Katalog.</strong> Nachdem Sie einen Katalog gewählt haben, indem Sie seine Adresse eingeben oder ein Suchergebnis antippen, gehen die Anfragen nur an die Server dieses Katalogs (die gewählte Adresse und die Dateiserver, auf die sie verweist). Es sind Seitenanfragen, Datei-Downloads und Prüfungen von Dateidatum und Dateigröße. Solange die App geöffnet ist, liest sie die Seiten des Katalogs im Hintergrund, eine nach der anderen und mit mindestens 5 Sekunden Abstand. Eine Seite, die Sie durch Antippen anfordern, lädt sofort. Ist der gespeicherte Katalog älter als 7 Tage, lädt die App ihn beim Öffnen neu. Wenn die App nicht geöffnet ist, sendet sie keine Anfragen.</p>
+<p>Die App kontaktiert keinen Server, bevor Sie „Find catalogs“ antippen, eine Websuche starten oder einen Katalog wählen. Es gibt drei Arten von Anfragen.</p>
+<p><strong>Katalogliste.</strong> Wenn Sie „Find catalogs“ antippen, lädt die App eine Liste von Webadressen von pen.chaser.page. Das ist ein Server des Entwicklers, der bei Cloudflare liegt. Danach lädt die App jede Seite der Liste einmal von deren eigenem Server, um Ihnen den Titel zu zeigen. Diese Server sehen Ihre IP-Adresse und den User-Agent der App. Andere Daten sendet die App nicht. Der Entwickler führt kein Protokoll dieser Anfragen. Cloudflare verarbeitet die IP-Adresse, um die Liste auszuliefern und das eigene Netz zu schützen, auch auf Servern außerhalb der EU.</p>
+<p><strong>Websuche.</strong> Wenn Sie „Search the web“ antippen, zeigt die App die Ergebnisseite von Brave Search (search.brave.com) in der App an. Die App sendet Ihren Suchtext und Ihre IP-Adresse an Brave Search, und Brave Search sieht den User-Agent der WebView. Brave Search ist für seine eigene Verarbeitung verantwortlich. Lesen Sie dessen Datenschutzerklärung. Die App startet keine Suche von selbst. Die Webansicht führt das JavaScript der Suchseite aus, zum Beispiel für eine Prüfung, dass Sie kein Bot sind. Die App löscht die Cookies und den Cache der Webansicht, wenn Sie sie schließen. Wenn Android die App vorher beendet, löscht die App sie bei der nächsten Websuche. Wenn Sie ein Ergebnis antippen, öffnet die App die Seite nicht. Sie übernimmt die Webadresse und nutzt sie als Katalog.</p>
+<p><strong>Katalog.</strong> Nachdem Sie einen Katalog gewählt haben, indem Sie ihn in der Liste antippen, seine Adresse eingeben oder ein Suchergebnis antippen, gehen die Anfragen nur an die Server dieses Katalogs (die gewählte Adresse und die Dateiserver, auf die sie verweist). Es sind Seitenanfragen, Datei-Downloads und Prüfungen von Dateidatum und Dateigröße. Solange die App geöffnet ist, liest sie die Seiten des Katalogs im Hintergrund, eine nach der anderen und mit mindestens 5 Sekunden Abstand. Eine Seite, die Sie durch Antippen anfordern, lädt sofort. Ist der gespeicherte Katalog älter als 7 Tage, lädt die App ihn beim Öffnen neu. Wenn die App nicht geöffnet ist, sendet sie keine Anfragen.</p>
 <p>Die Katalog-Server sehen Ihre IP-Adresse und den User-Agent der App (ein neutraler Name mit dem App-Namen). Sie können sehen, was Sie anfragen. Der Betreiber des Katalogs ist für seine eigenen Server-Protokolle verantwortlich. Lesen Sie die Datenschutzerklärung dieses Betreibers. Der Entwickler von Pen Loader betreibt diese Server nicht und erhält diese Daten nicht.</p>
 <p>Die App sendet keine anderen Daten. Sie sendet Ihre Dateien an keinen Server. Sie nutzt kein SDK von Dritten.</p>
 <p>Diese Webseite liegt bei GitHub Pages. Der Hoster kann die IP-Adresse der Besucher dieser Seite protokollieren. Die App öffnet diese Seite nicht von selbst.</p>
 
 <h2>5. Rechtsgrundlage (DSGVO)</h2>
-<p>Der Entwickler verarbeitet keine personenbezogenen Daten der Nutzer der App. Die Verarbeitung auf Ihrem Handy liegt in Ihrer Hand. Soweit die Nutzung der App eine Datenverarbeitung enthält, ist die Grundlage Art. 6 Abs. 1 lit. b DSGVO (Bereitstellung der Funktion, die Sie wünschen) und, bei den Netzwerkanfragen, Ihre Wahl eines Katalogs oder Ihre Websuche. Die Verarbeitung auf den Katalog-Servern und bei Brave Search liegt in der Verantwortung ihrer Betreiber.</p>
+<p>Der Entwickler verarbeitet Ihre IP-Adresse nur, um die Katalogliste auszuliefern, wenn Sie sie anfordern. Die Grundlage ist Art. 6 Abs. 1 lit. b DSGVO (Bereitstellung der Funktion, die Sie wünschen). Die Verarbeitung auf Ihrem Handy liegt in Ihrer Hand. Alle anderen Netzwerkanfragen beginnen mit Ihrer Wahl eines Katalogs oder Ihrer Websuche. Die Verarbeitung auf den Katalog-Servern und bei Brave Search liegt in der Verantwortung ihrer Betreiber.</p>
 
 <h2>6. Ihre Rechte</h2>
-<p>Sie haben nach der DSGVO das Recht auf Auskunft (Art. 15), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung (Art. 18), Datenübertragbarkeit (Art. 20) und Widerspruch (Art. 21). Sie können sich bei einer Datenschutz-Aufsichtsbehörde beschweren (Art. 77), zum Beispiel in Ihrem Wohnsitzland. Da der Entwickler keine Daten über Sie hält, laufen die meisten dieser Rechte ins Leere. Für Daten auf einem Katalog-Server wenden Sie sich an den Betreiber dieses Servers.</p>
+<p>Sie haben nach der DSGVO das Recht auf Auskunft (Art. 15), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung (Art. 18), Datenübertragbarkeit (Art. 20) und Widerspruch (Art. 21). Sie können sich bei einer Datenschutz-Aufsichtsbehörde beschweren (Art. 77), zum Beispiel in Ihrem Wohnsitzland. Da der Entwickler keine Daten über Sie speichert, laufen die meisten dieser Rechte ins Leere. Für Daten auf einem Katalog-Server wenden Sie sich an den Betreiber dieses Servers.</p>
 
 <h2>7. Löschung</h2>
 <p>Deinstallieren Sie die App. Android löscht dann den Katalog-Cache und die temporären Dateien. Die Ordnerberechtigung endet. Dateien, die Sie auf den Stift kopiert haben, bleiben auf dem Stift, bis Sie sie löschen.</p>
 
 <h2>8. Kinder</h2>
-<p>Die App ist ein Werkzeug für Erwachsene, zum Beispiel für Eltern, die Audiodateien auf einen Stift laden. Sie richtet sich nicht an Kinder unter 18 Jahren. Die App erhebt von niemandem personenbezogene Daten.</p>
+<p>Die App ist ein Werkzeug für Erwachsene, zum Beispiel für Eltern, die Audiodateien auf einen Stift laden. Sie richtet sich nicht an Kinder unter 18 Jahren. Der Entwickler speichert über niemanden personenbezogene Daten.</p>
 
 <h2>9. Änderungen</h2>
 <p>Wenn sich die App so ändert, dass es diese Erklärung betrifft, aktualisiert der Entwickler diese Seite und ihr Datum.</p>

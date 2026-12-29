@@ -170,6 +170,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var catalogAddress by mutableStateOf<String?>(null) // null = the user has not chosen a catalog
     var choosing by mutableStateOf(false) // shows the catalog choice although a catalog is loaded
     var searching by mutableStateOf<String?>(null) // the text of the open web search ("" = default query), null = closed
+    var finding by mutableStateOf(false) // the catalog list loads
+    var listed by mutableStateOf<List<ListedCatalog>>(emptyList()) // the loaded catalog list
     var addAsk by mutableStateOf<AddAsk?>(null)
     var message by mutableStateOf<String?>(null)
     val busy get() = op != null
@@ -279,6 +281,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 checks.clear()
                 connect(true)
                 if (!connected) message = "The selected folder is not usable as a pen"
+            }
+        }
+    }
+
+    /** Loads the catalog list. Runs only after a tap on "Find catalogs". */
+    fun findCatalogs() {
+        if (finding) return
+        finding = true
+        message = null
+        viewModelScope.launch {
+            try {
+                listed = net.withLock { withContext(Dispatchers.IO) { loadCatalogList() } }
+                if (listed.isEmpty()) message = "The catalog list is empty. Search the web instead."
+            } catch (e: IOException) {
+                message = "The catalog list could not be loaded: ${errMsg(e)}. Try again, or search the web."
+            } finally {
+                finding = false
             }
         }
     }
@@ -707,9 +726,9 @@ fun MainScreen(vm: MainViewModel, onSelectPen: () -> Unit, onAddFiles: () -> Uni
                     if (o.cancellable) TextButton(onClick = { vm.cancel() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
                 }
             }
-            if (vm.refreshing) {
+            if (vm.refreshing || vm.finding) {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
-                    Text("Refreshing catalog")
+                    Text(if (vm.finding) "Finding catalogs" else "Refreshing catalog")
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
             } else {
@@ -721,7 +740,7 @@ fun MainScreen(vm: MainViewModel, onSelectPen: () -> Unit, onAddFiles: () -> Uni
                     )
                 }
             }
-            if (tab == 0) PenScreen(vm, onSelectPen, onAddFiles, onSearch = { tab = 1 }) else SearchScreen(vm, onSelectPen)
+            if (tab == 0) PenScreen(vm, onSelectPen, onAddFiles, onFind = { tab = 1 }) else SearchScreen(vm, onSelectPen)
         }
     }
     vm.addAsk?.let { a ->
@@ -779,7 +798,7 @@ fun NotConnectedBanner(vm: MainViewModel, onSelectPen: () -> Unit) {
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-fun PenScreen(vm: MainViewModel, onSelectPen: () -> Unit, onAddFiles: () -> Unit, onSearch: () -> Unit) {
+fun PenScreen(vm: MainViewModel, onSelectPen: () -> Unit, onAddFiles: () -> Unit, onFind: () -> Unit) {
     var toDelete by remember { mutableStateOf<PenFile?>(null) }
     val updatable = vm.penFiles.count { vm.checks[it.name]?.status == Status.UPDATE_AVAILABLE }
     LazyColumn(Modifier.fillMaxSize()) {
@@ -799,8 +818,8 @@ fun PenScreen(vm: MainViewModel, onSelectPen: () -> Unit, onAddFiles: () -> Unit
         }
         if (vm.catalogAddress == null) item(key = "catalog") {
             Column(Modifier.padding(12.dp)) {
-                Text("No catalog chosen yet. Search the web, then tap a result.")
-                WebSearchButton(vm, "", onSearch)
+                Text("No catalog chosen yet. Find catalogs, then tap one.")
+                FindCatalogsButton(vm, onFind)
             }
         }
         items(vm.penFiles, key = { it.name }) { f ->
@@ -853,19 +872,18 @@ fun CatalogRow(title: String, note: String?, enabled: Boolean, onClick: () -> Un
     }
 }
 
-/** Opens the web search for [text]. A blank text gives the default query. */
 @Composable
-fun WebSearchButton(vm: MainViewModel, text: String, onSearch: () -> Unit = {}) {
-    Button(onClick = { vm.message = null; vm.searching = text; onSearch() }, enabled = !vm.refreshing, modifier = Modifier.heightIn(min = 48.dp)) { Text("Search the web") }
-    Text("The search text and your IP address go to the search engine.", style = MaterialTheme.typography.bodySmall)
+fun FindCatalogsButton(vm: MainViewModel, onFind: () -> Unit = {}) {
+    Button(onClick = { vm.findCatalogs(); onFind() }, enabled = !vm.refreshing && !vm.finding, modifier = Modifier.heightIn(min = 48.dp)) { Text("Find catalogs") }
+    Text("Loads a list from pen.chaser.page and the title of each page in it. These servers see your IP address.", style = MaterialTheme.typography.bodySmall)
 }
 
-/** The catalog choice: a button for a web search, one text field for another search text or an address. */
+/** The catalog choice: the catalog list, then a web search and one text field for another search text or an address. */
 @Composable
 fun CatalogChooser(vm: MainViewModel) {
     var text by rememberSaveable { mutableStateOf("") }
     val typed = if (text.isBlank()) null else normalizeAddress(text)?.takeIf { '.' in it }
-    val free = !vm.refreshing
+    val free = !vm.refreshing && !vm.finding
     vm.searching?.let { q ->
         // The result page stays open until a catalog is loaded, so that a wrong result costs only one more tap.
         WebSearch(searchUrl(q), onPick = { vm.message = null; vm.refreshCatalog(it) }, onClose = { vm.searching = null })
@@ -874,18 +892,26 @@ fun CatalogChooser(vm: MainViewModel) {
     LazyColumn(Modifier.fillMaxSize()) {
         item(key = "intro") {
             Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                Text("Search the web, then tap a result. That page becomes your catalog.")
-                if (typed == null) WebSearchButton(vm, text)
+                Text("Find catalogs, then tap one.")
+                FindCatalogsButton(vm)
             }
         }
+        items(vm.listed, key = { it.address }) { c -> CatalogRow(c.label, "Tap to use this catalog", free) { vm.message = null; vm.refreshCatalog(c.address) } }
+        item(key = "other") { Text("Other catalogs", Modifier.padding(start = 12.dp, end = 12.dp, top = 24.dp), style = MaterialTheme.typography.titleSmall) }
         item(key = "field") {
             OutlinedTextField(
                 value = text, onValueChange = { text = it }, singleLine = true,
-                label = { Text("Other search text, or a web address") },
+                label = { Text("Web address, or a search text") },
                 modifier = Modifier.fillMaxWidth().padding(8.dp),
             )
         }
         if (typed != null) item(key = "typed") { CatalogRow("Use $typed", null, free) { vm.refreshCatalog(typed) } }
+        else item(key = "web") {
+            Column(Modifier.padding(horizontal = 12.dp)) {
+                OutlinedButton(onClick = { vm.message = null; vm.searching = text }, enabled = free, modifier = Modifier.heightIn(min = 48.dp)) { Text("Search the web") }
+                Text("Tap a result to use that page. The search text and your IP address go to the search engine.", style = MaterialTheme.typography.bodySmall)
+            }
+        }
         if (vm.catalogAddress != null) item(key = "keep") {
             TextButton(onClick = { vm.choosing = false }, modifier = Modifier.padding(horizontal = 4.dp).heightIn(min = 48.dp)) { Text("Keep the current catalog") }
         }

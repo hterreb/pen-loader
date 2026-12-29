@@ -146,7 +146,7 @@ class Catalog(
     private fun crawl(address: String): List<CatalogEntry> {
         val html = getText(address)
         val self = URL(address)
-        val category = TITLE.find(html)?.let { tidy(plainText(it.groupValues[1])) }?.takeIf { it.isNotEmpty() } ?: self.host
+        val category = pageTitle(html) ?: self.host
         val links = anchors(address, html)
         val direct = links.filter { isPenFile(filenameFromUrl(it.first)) }.groupBy({ it.first }, { it.second }).map { (u, texts) ->
             val text = texts.firstOrNull { it.lowercase(Locale.ROOT) !in GENERIC_TEXT && it.isNotEmpty() }
@@ -199,6 +199,9 @@ private fun subPages(self: URL, links: List<Pair<String, String>>, pageTitle: St
         CatalogEntry(u, cleanTitle(name), articleNumbers(name), cat, emptyList(), resolved = false)
     }
 }
+
+/** The text of the title element, or null when there is none. */
+internal fun pageTitle(html: String): String? = TITLE.find(html)?.let { tidy(plainText(it.groupValues[1])) }?.takeIf { it.isNotEmpty() }
 
 private fun plainText(html: String) = unescapeHtml(html.replace(Regex("<[^>]*>"), " "))
 

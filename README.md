@@ -16,8 +16,9 @@ Use only files that you have the right to use.
 
 - Copies audio files from the phone to the pen. File types: gme, kii, ouf, mp3, wav, ogg, bnl, ap4.
 - Lists the audio files on the pen, deletes a file from the pen and shows the free space.
-- Optional: you type the address of a web page with audio files, or you start a web search and tap a result. Then the app searches
-  the page by title or article number, downloads a file and copies it to the pen. The app has no list of catalogs.
+- Optional: you tap "Find catalogs" and choose one, type the address of a web page with audio files, or start a web search and tap a result.
+  Then the app searches the catalog by title or article number, downloads a file and copies it to the pen. The app holds no catalog address:
+  it loads the list from pen.chaser.page.
 - Optional: checks the files on the pen against the catalog. Status: up to date, update available, not in catalog,
   not found yet (the app has not read all catalog pages), name/ID mismatch or several matches. Updates one file or all files.
 - Matches a pen file to the catalog by file name. If the name does not match, it uses the product ID in the file header (gme files).
@@ -26,7 +27,8 @@ A copy never damages the old file. The app writes a `.tmp` file first, checks it
 The app does not change any item on the pen that is not a file of the types above.
 
 Privacy: no account, no ads, no analytics, no tracking, no in-app purchases. The only permission is `INTERNET`.
-The app contacts no server before you choose a catalog or start a web search. The web search starts only when you tap "Search the web". It sends the search text
+The app contacts no server before you tap "Find catalogs", start a web search or choose a catalog. "Find catalogs" loads the list from pen.chaser.page
+and the title of each page in it. The web search starts only when you tap "Search the web". It sends the search text
 and your IP address to Brave Search. After you chose a catalog, the requests go only to the servers of that catalog.
 Those servers see your IP address and the User-Agent. The app is polite to the catalog server: it reads normal HTML pages only,
 and while the app is open it reads the remaining pages in the background one at a time, at least 5 seconds apart. A page that you ask for with a tap
@@ -106,7 +108,7 @@ All code is in `app/src/main/java/io/github/hterreb/penloader/`.
 |---|---|
 | `MainActivity.kt` | Compose UI (pen screen, search screen) and the view model. It runs one operation at a time. |
 | `Catalog.kt` | Reads the catalog page and its sub-pages, JSON cache, search, title and file name cleanup. |
-| `Catalogs.kt` | The file types, the check of a typed address. |
+| `Catalogs.kt` | The file types, the check of a typed address, the catalog list. |
 | `Search.kt` | Web search address, and the rule for a tap on a search result. |
 | `Gme.kt` | Parser for the first 128 bytes of a gme file (product ID, date). |
 | `Http.kt` | HTTP with `HttpURLConnection`: text, range request, verified download. |

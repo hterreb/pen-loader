@@ -13,9 +13,9 @@
 **In scope:**
 - Copy audio files from the phone to the pen. File types: gme, kii, ouf, mp3, wav, ogg, bnl, ap4.
 - Show the files of these types on the pen, with size. Delete a file from the pen. Show the free space.
-- Optional catalog: the user types the address of a web page with audio files, or starts a web search and taps a result.
+- Optional catalog: the user chooses one from the catalog list (section 6a), types the address of a web page with audio files, or starts a web search and taps a result.
   The app then searches the catalog by title or article number, downloads a file and copies it to the pen.
-  The app has no list of known catalogs.
+  The app holds no name and no address of a catalog.
 - Optional update check: for each pen file, show a status (section 7). Update one file or all files.
 - Match pen files to the catalog by file name, and by the product ID in the file header (gme files) if the name does not match.
 
@@ -24,12 +24,13 @@ pens that do not appear as a USB drive.
 
 **Which pens work:** Pens that appear as a USB drive (mass storage) and play files of the types above. The phone needs USB OTG.
 The app is tested with one pen. The app does not name pen makers or publishers, in the app name, the icon, the User-Agent or the store text.
-The app has no list of catalogs and no catalog address. The user finds a catalog with the web search.
+The app and the repository hold no name and no address of a catalog. The catalog list is a file on pen.chaser.page.
 
 **Privacy rules (hard requirements):**
 - No account, no ads, no analytics, no tracking, no in-app purchases, no third-party SDK.
 - The only permission is `INTERNET`. Folder access goes through the Android folder picker.
-- The app makes network requests only after the user acted. Two kinds exist:
+- The app makes network requests only after the user acted. Three kinds exist:
+  - The catalog list loads only when the user taps "Find catalogs". The server of the developer and the servers of the listed pages see the IP address and the User-Agent.
   - The web search starts only when the user taps "Search the web". It sends the search text and the IP address to Brave Search.
   - After the user chose a catalog, the requests go only to the servers of that catalog. Those servers see the IP address and the User-Agent.
 - Stored on the phone: the catalog cache, the folder permission, temporary files. Uninstall removes them.
@@ -111,11 +112,15 @@ The app is polite to the catalog server: normal HTML pages only, one request at 
 - **Show failures:** If the new page has fewer than 50 % of the entries in the old cache, keep the old cache and show "Catalog structure changed, refresh failed".
 - **Moved file:** If a file address answers 404 during a check or a transfer, the app resolves its entry again once and tries again.
 
-## 6a. Web search
+## 6a. Catalog list and web search
 
-- Goal: two taps from the start of the app to a catalog. Tap 1: the button "Search the web". Tap 2: the first result.
-- The button is on the Pen tab while no catalog is chosen, and at the top of the catalog choice (Search tab). It opens the result page of Brave Search (`https://search.brave.com/search?q=<text>`) in a WebView in the app. The app sends the search text and the IP address to Brave Search. The app shows this next to the button.
-- The catalog choice also has one text field "Other search text, or a web address". If the text is a usable address, the row "Use <address>" starts the refresh. Other text is the search text.
+- Goal: two taps from the start of the app to a catalog. Tap 1: the button "Find catalogs". Tap 2: a catalog.
+- The button is on the Pen tab while no catalog is chosen, and at the top of the catalog choice (Search tab).
+- **Catalog list:** `https://pen.chaser.page/catalogs.txt`, plain text, one address per line, in the order of the app. Blank lines and lines that start with `#` are ignored. The file is not in this repository.
+- **Label:** the app loads each page of the list once and shows its live title. If the page does not load, the label is the host name. The file and the app hold no names.
+- Reason: a search engine is not reliable enough as the first way. On 2026-12-29, each tested engine changed the order, showed a bot check or never showed results.
+- **Web search:** the second way, for other catalogs. The button "Search the web" opens the result page of Brave Search (`https://search.brave.com/search?q=<text>`) in a WebView in the app. The app sends the search text and the IP address to Brave Search. The app shows this next to the button.
+- The catalog choice also has one text field "Web address, or a search text". If the text is a usable address, the row "Use <address>" starts the refresh. Other text is the search text.
 - Reason for Brave Search (measured on 2026-12-29): the reference catalog was first in all 10 searches that showed results, with DuckDuckGo in 4 of 8. Startpage never showed results after a fresh install: its check did not end.
 - A result link goes to `search.brave.com/go/...`, which redirects to the page. The app takes the target of the redirect.
 - An empty field gives the query "Hörstift Serviceportal Audiodateien Download gme" for every phone language. Measured on 2026-12-29: the first result is the reference catalog. An English query found only sound effects of ballpoint pens.

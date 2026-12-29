@@ -19,7 +19,7 @@ Pen Loader: Audio Pen Files
 Copy audio files from your phone to an audio pen over USB OTG.
 ```
 
-### Full description (2630 / 4000 characters)
+### Full description (2744 / 4000 characters)
 
 ```text
 Pen Loader puts audio files on an audio pen. An audio pen is a talking pen for books. The pen plays the files when you touch a book.
@@ -31,7 +31,7 @@ WHAT YOU CAN DO
 - See all audio files on the pen, with file size.
 - Delete files from the pen.
 - See the free space on the pen before you copy.
-- Optional: type the address of a web page with audio files, or search the web and tap a result. Then search the page, download files and send them to the pen.
+- Optional: tap "Find catalogs" and choose a catalog, type the address of a web page with audio files, or search the web. Then search the catalog, download files and send them to the pen.
 - Optional: check if the files on the pen are up to date with the catalog.
 
 FILE TYPES
@@ -47,11 +47,11 @@ PRIVACY
 - No account. No ads. No analytics. No tracking. No in-app purchases.
 - The app has only the INTERNET permission.
 - You choose the folder of the pen with the Android folder picker. The app can only reach this folder.
-- The app contacts no server before you choose a catalog or start a web search. If you tap "Search the web", your search text and IP address go to Brave Search. After you choose a catalog, the requests go only to the servers of that catalog, also in the background while the app is open. These servers see your IP address and the User-Agent of the app.
+- The app contacts no server before you tap "Find catalogs", start a web search or choose a catalog. "Find catalogs" loads a list from pen.chaser.page and the title of each page in it. If you tap "Search the web", your search text and IP address go to Brave Search. After you choose a catalog, the requests go only to the servers of that catalog, also in the background while the app is open. These servers see your IP address and the User-Agent of the app.
 - Read the privacy policy: https://hterreb.github.io/pen-loader/privacy.html
 
 NOTES
-Pen Loader is an independent app. It is not made by, or affiliated with, any pen maker or publisher. The app contains no audio files. The app has no list of catalogs. The catalog is a public web page that you choose, and the files come from its servers. You are responsible for the files you copy. Use only files that you have the right to use. Copying a large file can take several minutes: keep the app open and the screen on.
+Pen Loader is an independent app. It is not made by, or affiliated with, any pen maker or publisher. The app contains no audio files. A catalog is a public web page of its operator that you choose, and the files come from its servers. You are responsible for the files you copy. Use only files that you have the right to use. Copying a large file can take several minutes: keep the app open and the screen on.
 ```
 
 ## de-DE
@@ -68,7 +68,7 @@ Pen Loader: Hörstift-Dateien
 Audiodateien per USB-OTG vom Handy auf den Hörstift kopieren.
 ```
 
-### Full description (3031 / 4000 characters)
+### Full description (3147 / 4000 characters)
 
 ```text
 Pen Loader bringt Audiodateien auf einen Hörstift. Ein Hörstift ist ein sprechender Stift für Bücher. Er spielt die Dateien ab, wenn Sie ein Buch berühren.
@@ -80,7 +80,7 @@ DAS KÖNNEN SIE TUN
 - Alle Audiodateien auf dem Stift mit Dateigröße ansehen.
 - Dateien vom Stift löschen.
 - Den freien Speicher des Stifts vor dem Kopieren sehen.
-- Optional: die Adresse einer Webseite mit Audiodateien eingeben oder im Web suchen und ein Ergebnis antippen. Dann die Seite durchsuchen, Dateien herunterladen und auf den Stift übertragen.
+- Optional: „Find catalogs“ antippen und einen Katalog wählen, die Adresse einer Webseite mit Audiodateien eingeben oder im Web suchen. Dann den Katalog durchsuchen, Dateien herunterladen und auf den Stift übertragen.
 - Optional: prüfen, ob die Dateien auf dem Stift noch mit dem Katalog übereinstimmen und aktuell sind.
 
 DATEITYPEN
@@ -96,11 +96,11 @@ DATENSCHUTZ
 - Kein Konto. Keine Werbung. Keine Analyse. Kein Tracking. Keine In-App-Käufe.
 - Die App hat nur die Berechtigung INTERNET.
 - Sie wählen den Ordner des Stifts mit der Android-Ordnerauswahl. Die App erreicht nur diesen Ordner.
-- Die App kontaktiert keinen Server, bevor Sie einen Katalog wählen oder eine Websuche starten. Wenn Sie „Search the web“ antippen, gehen Ihr Suchtext und Ihre IP-Adresse an Brave Search. Nachdem Sie einen Katalog gewählt haben, gehen die Anfragen nur an die Server dieses Katalogs, auch im Hintergrund, solange die App geöffnet ist. Diese Server sehen Ihre IP-Adresse und den User-Agent der App.
+- Die App kontaktiert keinen Server, bevor Sie „Find catalogs“ antippen, eine Websuche starten oder einen Katalog wählen. „Find catalogs“ lädt eine Liste von pen.chaser.page und den Titel jeder Seite darin. Wenn Sie „Search the web“ antippen, gehen Ihr Suchtext und Ihre IP-Adresse an Brave Search. Nachdem Sie einen Katalog gewählt haben, gehen die Anfragen nur an die Server dieses Katalogs, auch im Hintergrund, solange die App geöffnet ist. Diese Server sehen Ihre IP-Adresse und den User-Agent der App.
 - Datenschutzerklärung: https://hterreb.github.io/pen-loader/privacy.html
 
 HINWEISE
-Pen Loader ist eine unabhängige App. Sie stammt nicht von einem Stifthersteller oder Verlag und ist mit keinem verbunden. Die App enthält keine Audiodateien. Die App hat keine Liste von Katalogen. Der Katalog ist eine öffentliche Webseite, die Sie wählen, und die Dateien kommen von deren Servern. Sie sind für die Dateien verantwortlich, die Sie kopieren. Nutzen Sie nur Dateien, für die Sie die Rechte haben. Das Kopieren einer großen Datei kann mehrere Minuten dauern: Lassen Sie die App offen und den Bildschirm an.
+Pen Loader ist eine unabhängige App. Sie stammt nicht von einem Stifthersteller oder Verlag und ist mit keinem verbunden. Die App enthält keine Audiodateien. Ein Katalog ist eine öffentliche Webseite ihres Betreibers, die Sie wählen, und die Dateien kommen von deren Servern. Sie sind für die Dateien verantwortlich, die Sie kopieren. Nutzen Sie nur Dateien, für die Sie die Rechte haben. Das Kopieren einer großen Datei kann mehrere Minuten dauern: Lassen Sie die App offen und den Bildschirm an.
 ```
 
 ## Phone screenshots (`store/screenshots/`)
@@ -113,5 +113,5 @@ Pen Loader ist eine unabhängige App. Sie stammt nicht von einem Stifthersteller
 | `02-search-add-to-pen.png` | Search tab with results: one file "On pen", two files with an "Add to pen" button and the size | Search results with an Add to pen button and the file size for each file that is not on the pen yet | Suchergebnisse mit der Schaltfläche "Add to pen" und der Dateigröße für Dateien, die noch nicht auf dem Stift sind |
 | `03-copy-in-progress.png` | A download in progress: "Downloading Ocean Friends.gme: 8 of 25 MB" with progress bar and Cancel | A file copy in progress, with a progress bar and a Cancel button | Ein laufender Kopiervorgang mit Fortschrittsbalken und Schaltfläche "Cancel" |
 | `04-files-added-from-phone.png` | Pen tab after "Added 3 of 3 files": audio files from the phone (ogg, mp3) on the pen | Three audio files from the phone were added to the pen | Drei Audiodateien vom Handy wurden auf den Stift kopiert |
-| `05-catalog-chooser.png` | Catalog choice: the button "Search the web" with the privacy note and the text field "Other search text, or a web address" | The catalog choice with a field for a web address or a web search and a note about the search engine | Die Katalogauswahl mit Feld für Webadresse oder Websuche und Hinweis zur Suchmaschine |
+| `05-catalog-chooser.png` | Catalog choice: the button "Find catalogs", the text field "Web address, or a search text" and the button "Search the web", each with a privacy note | The catalog choice with a button to find catalogs, a field for a web address and a web search | Die Katalogauswahl mit der Schaltfläche „Find catalogs“, einem Feld für eine Webadresse und der Websuche |
 | `06-pen-dark.png` | Same as image 1 in the dark theme | The pen's file list in the dark theme | Die Dateiliste des Stifts im dunklen Design |

@@ -8,10 +8,11 @@
 
 - Manifest: one permission, `INTERNET`. No `MANAGE_EXTERNAL_STORAGE`, no other permission. `allowBackup="false"`.
 - Folder access: Android folder picker (`ACTION_OPEN_DOCUMENT_TREE`). The app keeps the folder permission.
-- Network: no request before the user starts a web search or chooses a catalog. (a) The user taps "Search the web": a WebView loads the result page of Brave Search. The search text
+- Network: no request before the user taps "Find catalogs", starts a web search or chooses a catalog. (0) The user taps "Find catalogs": the app loads `https://pen.chaser.page/catalogs.txt`
+  (static file of the developer at Cloudflare, no log) and each page in the list once, for its title. (a) The user taps "Search the web": a WebView loads the result page of Brave Search. The search text
   and the IP address go to Brave Search. (b) After the user chose a catalog: HTML page requests (in the background one at a time, 5 seconds apart, only while the app is open),
   file header requests and downloads, only to the servers of that catalog. Header sent: a neutral `User-Agent` (`Http.kt`).
-  The app has no list of catalogs and no catalog address.
+  The app and this repository hold no catalog address. The list is a file on pen.chaser.page, not in this repository.
 - On the phone: catalog cache (`filesDir/catalog.json`), temporary `.part` files in `cacheDir`, the folder permission in
   SharedPreferences. Nothing leaves the phone except the requests above.
 - No SDK for ads, analytics, crash reports or login. No account.
@@ -23,7 +24,7 @@
 | 1 | Privacy policy | Enter `https://hterreb.github.io/pen-loader/privacy.html` | The app uses the network and the folder permission. The page is `docs/privacy.html`. Check that the page is live before you submit. |
 | 2 | App access | "All functionality is available without special access." No login details | No account and no login in the code. OWNER DECIDES: add a note for the reviewer that a USB audio pen is needed to test the copy function. |
 | 3 | Ads | "No, my app does not contain ads" | No ad SDK, no ad code. |
-| 4 | Content rating (IARC questionnaire) | Category: "Utility, Productivity, Communication or Other". Violence, sexual content, language, controlled substances, gambling, user-generated content, location sharing, digital purchases: all "No". Expected result: lowest rating | The app is a file copy tool. It shows only file names and sizes. OWNER DECIDES: answer the internet-access question as the live form words it. The user can type any catalog address or search the web, but the app only lists and downloads audio file types. The WebView shows only the result page of the search engine. A tap on a result does not open the page. |
+| 4 | Content rating (IARC questionnaire) | Category: "Utility, Productivity, Communication or Other". Violence, sexual content, language, controlled substances, gambling, user-generated content, location sharing, digital purchases: all "No". Expected result: lowest rating | The app is a file copy tool. It shows only file names and sizes. OWNER DECIDES: answer the internet-access question as the live form words it. The user can choose a catalog from the list of the developer, type any catalog address or search the web, but the app only lists and downloads audio file types. The WebView shows only the result page of the search engine. A tap on a result does not open the page. |
 | 5 | Target audience and content | Age group: 18 and over only. The app is not designed for children | The app is a tool for parents and adults who load audio onto a pen. Only "18 and over" avoids the Families policy. Decided by the owner on 2026-12-29. |
 | 6 | News apps | "My app is not a news app" | No news content. |
 | 7 | Data safety | See "Data safety form" below | |
@@ -62,9 +63,11 @@ be "No". "Yes" is the cautious answer: a declaration that is too wide costs one 
 
 OWNER DECIDES (risk 2): the form must match the privacy policy. Both say the same now. Change both together.
 
-OWNER DECIDES (risk 3): the app is generic and the user can type any address. The listing says that the app contains no
-audio file and has no list of catalogs. The app has no catalog name or address, so the review has nothing to check against intellectual property claims. A web search result page can show any site: the app only reads
-pages that the user taps, and only pen file types. This is outside the forms but can block the review.
+Risk 3: the app is generic and the user can type any address. The listing says that the app contains no audio file.
+The app holds no catalog name or address. But the developer publishes the list on pen.chaser.page, and the app shows the live
+title of each page in it. So a name of a pen maker can appear on the screen, and a reviewer can ask about it. Answer: the list links to
+public download pages of the operators, and the files come from their servers. The owner chose this list on 2026-12-29.
+A web search result page can show any site: the app only reads pages that the user taps, and only pen file types. This is outside the forms but can block the review.
 
 ## Sources (checked 2026-12-28)
 
