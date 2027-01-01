@@ -81,4 +81,4 @@ Open items:
 2. Create the app "Pen Loader" with the ID `page.chaser.penloader`. The ID cannot change after the first upload. Done on 2027-01-01. The automatic protection of Google Play is off, because it adds code to the app that can send telemetry.
 3. Fill in the store listing, the privacy policy address, the data safety form, the content rating, the target audience and the other declarations. Done on 2027-01-01. Rating: USK 0, PEGI 3, ESRB Everyone.
 4. Upload the signed app bundle (AAB) to the internal test track. Done on 2027-01-01 (version 1.2). Open: install it from Google Play on the S24 Ultra and test it with the pen.
-5. Send the production release to review. The release is ready (version 1.2, all countries) but not sent. Managed publishing is on: after the approval of Google, the owner starts the release.
+5. Send the production release to review. Sent on 2027-01-01 (version 1.2, all countries). Google says that a review usually takes up to 7 days. Managed publishing is on: after the approval of Google, the owner starts the release.
