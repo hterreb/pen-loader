@@ -81,8 +81,10 @@ A web search result page can show any site: the app only reads pages that the us
 News self-declaration: a search result says that apps that describe themselves as news or magazine apps must complete it.
 Pen Loader is not one. The help page for it was not opened.
 
-## Not verified
+## Submitted answers and open points
 
-- The live Play Console forms were not opened. Form wording and the options of the IARC questionnaire can differ.
+- The forms were submitted in the Play Console on 2027-01-01 with the answers above. Two answers were not in the table:
+  the rating questionnaire asks if the app offers online content: "Yes" (the catalogs), with "No" for violence, sexual content, language and drugs.
+  The store listing asks if images need an AI label: "Do not label" (icon and feature graphic are flat drawings, the screenshots are real).
 - Google's pages do not state word for word how an IP address that a user-chosen server sees is treated. The answers in the
   data safety form are a reading of the definitions, not a quote.

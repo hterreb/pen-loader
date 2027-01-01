@@ -1,6 +1,6 @@
 # Pen Loader: roadmap
 
-> summary: Build plan for Pen Loader (SPEC.md). It lists the tasks T0 to T16, the files each task owns,
+> summary: Build plan for Pen Loader (SPEC.md). It lists the tasks T0 to T17, the files each task owns,
 > the dependencies, the done criteria and the current status. The Kotlin signatures in
 > `app/src/main/java/io/github/hterreb/penloader/` are the contract between the tasks.
 
@@ -76,9 +76,9 @@ Open items:
    1. The organization has a website, and the owner has verified it in the Google Search Console. Done: https://chaser.page.
    2. The trader status is declared (owner). Open, see T17.
    3. A payments profile for the organization exists, with the D-U-N-S number. Done on 2026-12-28. Google approved the documents on 2026-12-29. The account is an organization account now.
-   4. After the change, wait 72 hours before you submit a new app. This time ends on 2027-01-01 at 15:00 (CET).
+   4. After the change, wait 72 hours before you submit a new app. Done: this time ended on 2027-01-01 at 15:00 (CET).
    Google Play then shows the name, the address, the phone number and the e-mail address of the organization. The change cannot be undone.
-2. Create the app "Pen Loader" with the ID `page.chaser.penloader`. The ID cannot change after the first upload.
-3. Fill in the store listing, the privacy policy address, the data safety form, the content rating, the target audience and the other declarations.
-4. Upload the signed app bundle (AAB) to the internal test track. Install it from Google Play on the S24 Ultra and test it with the pen.
-5. Send the production release to review. Google decides about the release.
+2. Create the app "Pen Loader" with the ID `page.chaser.penloader`. The ID cannot change after the first upload. Done on 2027-01-01. The automatic protection of Google Play is off, because it adds code to the app that can send telemetry.
+3. Fill in the store listing, the privacy policy address, the data safety form, the content rating, the target audience and the other declarations. Done on 2027-01-01. Rating: USK 0, PEGI 3, ESRB Everyone.
+4. Upload the signed app bundle (AAB) to the internal test track. Done on 2027-01-01 (version 1.2). Open: install it from Google Play on the S24 Ultra and test it with the pen.
+5. Send the production release to review. The release is ready (version 1.2, all countries) but not sent. Managed publishing is on: after the approval of Google, the owner starts the release.
